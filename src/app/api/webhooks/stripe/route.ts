@@ -1,105 +1,159 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stripe } from '@/lib/stripe'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { isUuid, safeErrorInfo } from '@/lib/booking'
 import Stripe from 'stripe'
+
+// Rules for this handler:
+//  * Every database call is checked. A real failure throws, we answer 500, and Stripe retries.
+//  * Every step is safe to repeat (Stripe may deliver the same event more than once).
+//  * Business, traveler and amounts come from OUR booking row, never from placeholders or recomputation.
+
+async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
+  if (session.payment_status !== 'paid') {
+    console.warn('Checkout completed but not paid yet:', session.id)
+    return
+  }
+
+  const bookingId = session.metadata?.bookingId
+  if (!bookingId || !isUuid(bookingId)) {
+    // Sessions created before this version (guest sessions had no booking) cannot be matched.
+    console.warn('Paid checkout session without a booking id:', session.id)
+    return
+  }
+
+  const { data: booking, error: lookupError } = await supabaseAdmin
+    .from('bookings')
+    .select('id, status, business_id, traveler_id, total_amount, platform_fee, host_payout')
+    .eq('id', bookingId)
+    .maybeSingle()
+  if (lookupError) throw lookupError
+  if (!booking) {
+    console.error('Paid session for a booking that does not exist:', session.id, bookingId)
+    return
+  }
+
+  // Safety net: what Stripe charged must equal what we recorded. If not, do not confirm; flag for review.
+  const expectedCents = Math.round(Number(booking.total_amount) * 100)
+  if (session.amount_total !== expectedCents || (session.currency ?? '').toLowerCase() !== 'usd') {
+    console.error('AMOUNT MISMATCH, booking NOT confirmed (manual review needed):', {
+      session: session.id,
+      booking: booking.id,
+      stripeCents: session.amount_total,
+      expectedCents,
+    })
+    return
+  }
+
+  if (booking.status === 'pending') {
+    const update: Record<string, unknown> = {
+      status: 'confirmed',
+      confirmed_at: new Date().toISOString(),
+      stripe_checkout_session_id: session.id,
+    }
+    if (!booking.traveler_id) {
+      // Guest: Stripe's verified payment details are the authority for who paid.
+      const email = session.customer_details?.email?.trim().toLowerCase()
+      if (email) update.guest_email = email
+      if (session.customer_details?.name) update.guest_name = session.customer_details.name
+    }
+    const { error: updateError } = await supabaseAdmin
+      .from('bookings')
+      .update(update)
+      .eq('id', booking.id)
+      .eq('status', 'pending')
+    if (updateError) throw updateError
+  } else if (booking.status !== 'confirmed' && booking.status !== 'completed') {
+    // e.g. canceled/refunded but money arrived: never silently confirm; a person must look.
+    console.error('Paid session for a booking in status', booking.status, ':', session.id, booking.id)
+    return
+  }
+
+  const paymentIntentId =
+    typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
+  if (!paymentIntentId) {
+    console.error('Paid session without a payment intent id:', session.id)
+    return
+  }
+
+  // Unique on stripe_payment_intent_id, so a replayed event cannot create a second transaction.
+  const { error: txError } = await supabaseAdmin
+    .from('transactions')
+    .upsert(
+      [{
+        booking_id: booking.id,
+        traveler_id: booking.traveler_id,
+        business_id: booking.business_id,
+        stripe_payment_intent_id: paymentIntentId,
+        amount: booking.total_amount,
+        currency: 'USD',
+        platform_fee: booking.platform_fee,
+        host_payout: booking.host_payout,
+        stripe_fee: 0,
+        status: 'succeeded',
+        payout_status: 'pending',
+      }],
+      { onConflict: 'stripe_payment_intent_id', ignoreDuplicates: true }
+    )
+  if (txError) throw txError
+}
+
+async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
+  const bookingId = session.metadata?.bookingId
+  if (!bookingId || !isUuid(bookingId)) return
+  const { error } = await supabaseAdmin
+    .from('bookings')
+    .update({
+      status: 'canceled',
+      canceled_at: new Date().toISOString(),
+      cancellation_reason: 'checkout_expired',
+    })
+    .eq('id', bookingId)
+    .eq('status', 'pending')
+  if (error) throw error
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.text()
   const signature = request.headers.get('stripe-signature')
 
   if (!signature) {
-    return NextResponse.json(
-      { error: 'Missing stripe signature' },
-      { status: 400 }
-    )
+    return NextResponse.json({ error: 'Missing stripe signature' }, { status: 400 })
   }
 
   let event: Stripe.Event
-
   try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET!
-    )
+    event = stripe.webhooks.constructEvent(body, signature, process.env.STRIPE_WEBHOOK_SECRET!)
   } catch (error) {
-    console.error('Webhook signature verification failed:', error)
-    return NextResponse.json(
-      { error: 'Invalid signature' },
-      { status: 400 }
-    )
+    console.error('Webhook signature verification failed:', safeErrorInfo(error))
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
   try {
     switch (event.type) {
-      case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session
-
-        const bookingId = session.metadata?.bookingId
-        const travelerId = session.metadata?.travelerId
-        const experienceId = session.metadata?.experienceId
-
-        if (bookingId && bookingId !== 'pending') {
-          // Update booking to confirmed
-          await supabaseAdmin
-            .from('bookings')
-            .update({
-              status: 'confirmed',
-              confirmed_at: new Date().toISOString(),
-            })
-            .eq('id', bookingId)
-
-          // Only create transaction if we have a real traveler
-          if (travelerId && travelerId !== 'guest') {
-            await supabaseAdmin
-              .from('transactions')
-              .insert([{
-                booking_id: bookingId,
-                traveler_id: travelerId,
-                business_id: '00000000-0000-0000-0000-000000000002',
-                stripe_payment_intent_id: session.payment_intent as string,
-                amount: (session.amount_total || 0) / 100,
-                currency: session.currency?.toUpperCase() || 'USD',
-                platform_fee: ((session.amount_total || 0) / 100) * 0.1,
-                host_payout: ((session.amount_total || 0) / 100) * 0.9,
-                stripe_fee: 0,
-                status: 'succeeded',
-                payout_status: 'pending',
-              }])
-          }
-        }
-
-        console.log('✓ Checkout completed:', session.id)
+      case 'checkout.session.completed':
+        await handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session)
+        console.log('✓ Checkout completed:', (event.data.object as Stripe.Checkout.Session).id)
         break
-      }
 
-      case 'payment_intent.succeeded': {
-        const paymentIntent = event.data.object as Stripe.PaymentIntent
-        console.log('✓ Payment succeeded:', paymentIntent.id)
+      case 'checkout.session.expired':
+        await handleCheckoutExpired(event.data.object as Stripe.Checkout.Session)
         break
-      }
 
-      case 'payment_intent.payment_failed': {
-        const paymentIntent = event.data.object as Stripe.PaymentIntent
-        console.log('✗ Payment failed:', paymentIntent.id)
-
-        // Update booking status to canceled if we have it
-        if (paymentIntent.metadata?.bookingId) {
-          await supabaseAdmin
-            .from('bookings')
-            .update({ status: 'canceled' })
-            .eq('id', paymentIntent.metadata.bookingId)
-        }
+      case 'payment_intent.succeeded':
+        console.log('✓ Payment succeeded:', (event.data.object as Stripe.PaymentIntent).id)
         break
-      }
+
+      case 'payment_intent.payment_failed':
+        // A declined card is NOT the end of a booking: Stripe lets the shopper retry in the same session.
+        // The booking is cancelled only when the session expires (checkout.session.expired).
+        console.log('✗ Payment attempt failed:', (event.data.object as Stripe.PaymentIntent).id)
+        break
     }
 
     return NextResponse.json({ received: true })
   } catch (error) {
-    console.error('Webhook handler error:', error)
-    return NextResponse.json(
-      { error: 'Webhook handler failed' },
-      { status: 500 }
-    )
+    console.error('Webhook handler error:', safeErrorInfo(error))
+    return NextResponse.json({ error: 'Webhook handler failed' }, { status: 500 })
   }
 }

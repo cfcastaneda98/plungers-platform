@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MapPin, Clock, Users, Star,
@@ -109,7 +109,24 @@ export default function ExperienceDetailClient({
   const [descExpanded, setDescExpanded] = useState(false)
   const [bookingLoading, setBookingLoading] = useState(false)
   const [bookingError, setBookingError] = useState("")
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null)
+  const [guestEmail, setGuestEmail] = useState("")
   const totalPrice = experience.price * guests
+
+  // Signed-in visitors book with their account; everyone else only needs an email for the receipt.
+  useEffect(() => {
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setSignedInEmail(data.session?.user?.email ?? null)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedInEmail(session?.user?.email ?? null)
+    })
+    return () => {
+      active = false
+      sub.subscription.unsubscribe()
+    }
+  }, [])
 
   const heroImage =
     experience.cover_image_url ||
@@ -153,22 +170,31 @@ export default function ExperienceDetailClient({
     setBookingLoading(true)
     setBookingError("")
     try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const email = guestEmail.trim()
+      if (!session && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setBookingError("Please enter a valid email address for your receipt")
+        return
+      }
       const response = await fetch('/api/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
         body: JSON.stringify({
-        experienceId: experience.id,
-        guests,
-        bookingDate: selectedDate,
-        bookingTime: selectedTime,
-        travelerId: (await supabase.auth.getSession()).data.session?.user?.id || null,
-      }),
+          experienceId: experience.id,
+          guests,
+          bookingDate: selectedDate,
+          bookingTime: selectedTime,
+          ...(session ? {} : { guestEmail: email }),
+        }),
       })
       const data = await response.json()
       if (data.url) {
         window.location.href = data.url
       } else {
-        setBookingError("Failed to create booking. Please try again.")
+        setBookingError(typeof data.error === "string" && data.error ? data.error : "Failed to create booking. Please try again.")
       }
     } catch {
       setBookingError("Something went wrong. Please try again.")
@@ -584,6 +610,27 @@ export default function ExperienceDetailClient({
                     <span>${(totalPrice * 1.1).toFixed(2)}</span>
                   </div>
                 </div>
+
+                {/* Email for the receipt (guests only) */}
+                {!signedInEmail && (
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.65rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
+                      Email for your receipt
+                    </label>
+                    <input
+                      type="email"
+                      value={guestEmail}
+                      onChange={(e) => setGuestEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      maxLength={254}
+                      style={{ width: "100%", padding: "0.75rem 0.875rem", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", fontSize: "0.85rem", color: "#062626", outline: "none", fontFamily: font, boxSizing: "border-box" as const }}
+                    />
+                    <p style={{ marginTop: "0.4rem", fontSize: "0.7rem", color: "#5a7272", fontFamily: font }}>
+                      No account needed. Your receipt is sent here after payment.
+                    </p>
+                  </div>
+                )}
 
                 {/* Error */}
                 {bookingError && (

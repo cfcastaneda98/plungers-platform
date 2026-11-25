@@ -7,7 +7,7 @@ async function getExperience(id: string): Promise<Experience | null> {
   try {
     const { data, error } = await supabase
       .from('experiences')
-      .select('*, businesses(*)')
+      .select('*, businesses(business_name, city, country, description, instagram_url, facebook_url, tiktok_url, twitter_url, youtube_url)')
       .eq('id', id)
       .eq('status', 'active')
       .single()

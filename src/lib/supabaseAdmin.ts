@@ -5,4 +5,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
 // Admin client for server-side ONLY (bypasses RLS)
 // Never import this in client components
-export const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+// A server client must never store or refresh a session of its own.
+export const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
