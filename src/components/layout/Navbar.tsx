@@ -10,13 +10,17 @@ import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import { useTranslations, useLocale } from "next-intl";
 
 export default function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
+  const [pageScrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [buttonHovered, setButtonHovered] = useState(false);
   const t = useTranslations("nav");
   const locale = useLocale();
   const pathname = usePathname();
+
+  // Inside the business workspace there is no dark hero behind the header, so it
+  // always uses the solid white style (the same look the other pages get after scrolling).
+  const scrolled = pageScrolled || pathname.startsWith("/business");
 
   // On the homepage the hero shows its own large centered logo, so the white
   // navbar logo is hidden while at the top of the page. As soon as the page is

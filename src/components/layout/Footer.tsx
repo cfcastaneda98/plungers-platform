@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const FOOTER_LINKS = {
   Explore: [
@@ -65,10 +66,13 @@ const SOCIAL_LINKS = [
 ];
 
 export default function Footer() {
+  // The "Become a Host" banner is for visitors; it is hidden inside the business workspace.
+  const hideCta = usePathname().startsWith("/business");
   return (
     <footer style={{ backgroundColor: "#062626" }}>
 
       {/* CTA Banner */}
+      {!hideCta && (
       <div style={{ padding: "2rem 80px", backgroundColor: "#ffffff"}}>
         <div className="footer-cta" style={{
             position: "relative",
@@ -139,6 +143,7 @@ export default function Footer() {
           </Link>
         </div>
       </div>
+      )}
 
       {/* Main Footer */}
       <div className="section-pad" style={{ maxWidth: "1280px", margin: "0 auto", paddingLeft: "80px", paddingRight: "80px" }}>
