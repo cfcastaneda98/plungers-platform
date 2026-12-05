@@ -40,7 +40,7 @@ export type ProfilePatch = Partial<
   >
 >;
 
-export type WorkspaceErrorCode = "unauthenticated" | "forbidden" | "invalid" | "changed" | "unknown";
+export type WorkspaceErrorCode = "unauthenticated" | "forbidden" | "invalid" | "changed" | "rule" | "unknown";
 
 export class WorkspaceApiError extends Error {
   code: WorkspaceErrorCode;
@@ -49,4 +49,92 @@ export class WorkspaceApiError extends Error {
     this.name = "WorkspaceApiError";
     this.code = code;
   }
+}
+
+export type ReviewStatus = "draft" | "pending_review" | "approved" | "rejected";
+export type PublicationStatus = "unpublished" | "published" | "paused" | "archived";
+export type PublicationTarget = "published" | "paused" | "unpublished" | "archived";
+
+export interface ExperienceItem {
+  id: string;
+  title: string;
+  primary_category: string | null;
+  secondary_categories: string[];
+  cover_image_url: string | null;
+  price: number;
+  currency: string;
+  review_status: ReviewStatus;
+  publication_status: PublicationStatus;
+  rejection_reason: string | null;
+  suspended: boolean;
+  booking_count: number;
+  updated_at: string;
+}
+
+export interface ExperienceDetail {
+  id: string;
+  business_id: string;
+  title: string;
+  description: string;
+  primary_category: string | null;
+  secondary_categories: string[];
+  location: string;
+  city: string;
+  country: string;
+  address: string | null;
+  price: number;
+  currency: string;
+  duration_minutes: number;
+  min_guests: number;
+  max_guests: number;
+  languages: string[];
+  includes: string[];
+  excludes: string[];
+  requirements: string[];
+  cover_image_url: string | null;
+  review_status: ReviewStatus;
+  publication_status: PublicationStatus;
+  rejection_reason: string | null;
+  updated_at: string;
+}
+
+export type ExperiencePatch = Partial<Pick<ExperienceDetail,
+  | "title" | "description" | "primary_category" | "secondary_categories" | "location" | "city" | "country" | "address"
+  | "price" | "duration_minutes" | "min_guests" | "max_guests" | "languages" | "includes" | "excludes" | "requirements">>;
+
+export type ReservationStatus = "pending" | "approved" | "declined" | "canceled" | "postponed" | "completed";
+
+export interface BookingItem {
+  booking_id: string;
+  reference: string | null;
+  experience_id: string;
+  experience_title: string;
+  reservation_status: ReservationStatus;
+  attendance_status: "unmarked" | "attended" | "no_show";
+  guests: number;
+  booking_date: string; // YYYY-MM-DD
+  booking_time: string | null; // HH:MM:SS
+  total_amount: number;
+  currency: string;
+  created_at: string;
+  guest_name: string | null;
+  guest_email: string | null; // hidden after the 3-month window
+  special_requests: string | null; // hidden after the 3-month window
+  guest_details_visible: boolean;
+  payment_status: string;
+}
+
+export interface OverviewData {
+  business_name: string;
+  business_status: string;
+  timezone: string;
+  today: string;
+  /** null when the role may not see money (no analytics permission) */
+  revenue: { total: number; last30_total: number; currency: string; daily: { day: string; amount: number }[] } | null;
+  bookings_total: number | null;
+  recent_bookings: { booking_id: string; reference: string | null; guest_name: string | null; experience_title: string; reservation_status: ReservationStatus; booking_date: string; created_at: string }[] | null;
+  active_experiences: number | null;
+  experiences_total: number | null;
+  rating: { average: number | null; count: number };
+  onboarding: { has_description: boolean; has_experience: boolean; has_published: boolean };
 }

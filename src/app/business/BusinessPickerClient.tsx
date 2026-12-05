@@ -22,7 +22,7 @@ export default function BusinessPickerClient() {
         if (!data.session) { router.replace("/auth/login?redirect=%2Fbusiness"); return; }
         const list = await getMyWorkspaces();
         if (!active) return;
-        if (list.length === 1) { router.replace(`/business/${list[0].business_id}/profile`); return; }
+        if (list.length === 1) { router.replace(`/business/${list[0].business_id}`); return; }
         setItems(list);
       } catch {
         if (active) setFailed(true);
@@ -43,7 +43,7 @@ export default function BusinessPickerClient() {
       <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "0.75rem" }}>
         {items.map((w) => (
           <li key={w.business_id}>
-            <Link href={`/business/${w.business_id}/profile`} style={{ display: "flex", justifyContent: "space-between", padding: "1rem 1.25rem", border: "1px solid #ddd", borderRadius: 10, textDecoration: "none", color: "inherit", background: "#fff" }}>
+            <Link href={`/business/${w.business_id}`} style={{ display: "flex", justifyContent: "space-between", padding: "1rem 1.25rem", border: "1px solid #ddd", borderRadius: 10, textDecoration: "none", color: "inherit", background: "#fff" }}>
               <strong>{w.business_name}</strong>
               <span style={{ color: "#666" }}>{{ owner: t("roleOwner"), manager: t("roleManager"), staff: t("roleStaff") }[w.role]}</span>
             </Link>

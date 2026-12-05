@@ -1,7 +1,5 @@
-import { redirect } from "next/navigation";
+import OverviewClient from "./OverviewClient";
 
-// Overview is not built yet; send people to the first finished page.
-export default async function BusinessHome({ params }: { params: Promise<{ businessId: string }> }) {
-  const { businessId } = await params;
-  redirect(`/business/${businessId}/profile`);
+export default function BusinessOverviewPage() {
+  return <OverviewClient />;
 }

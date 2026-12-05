@@ -9,10 +9,10 @@ import { useWorkspace } from "./WorkspaceProvider";
 
 // "built" pages are real links; the rest are shown as "Soon" until they are reviewed and shipped one at a time.
 const NAV = [
-  { slug: "", key: "navOverview", icon: LayoutDashboard, built: false, perm: null },
+  { slug: "", key: "navOverview", icon: LayoutDashboard, built: true, perm: null },
   { slug: "profile", key: "navProfile", icon: Building2, built: true, perm: null },
-  { slug: "experiences", key: "navExperiences", icon: Compass, built: false, perm: "experience.view" },
-  { slug: "bookings", key: "navBookings", icon: CalendarCheck, built: false, perm: "booking.view" },
+  { slug: "experiences", key: "navExperiences", icon: Compass, built: true, perm: "experience.view" },
+  { slug: "bookings", key: "navBookings", icon: CalendarCheck, built: true, perm: "booking.view" },
   { slug: "analytics", key: "navAnalytics", icon: BarChart3, built: false, perm: "analytics.view" },
   { slug: "payouts", key: "navPayouts", icon: Wallet, built: false, perm: "payouts.view" },
   { slug: "verification", key: "navVerification", icon: ShieldCheck, built: false, perm: "verification.view" },
@@ -51,7 +51,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
           {NAV.filter((n) => !n.perm || can(n.perm)).map((n) => {
             const Icon = n.icon;
             const href = n.slug ? `${base}/${n.slug}` : base;
-            const active = n.slug ? pathname.startsWith(href) : false;
+            const active = n.slug ? pathname.startsWith(href) : pathname === base;
             return n.built ? (
               <Link key={n.key} href={href} aria-current={active ? "page" : undefined} className={`ws-item${active ? " on" : ""}`}>
                 <Icon size={18} aria-hidden /> {t(n.key)}
