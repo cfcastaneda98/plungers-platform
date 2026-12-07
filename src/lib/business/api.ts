@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import {
   WorkspaceApiError,
   type AnalyticsData,
+  type PayoutsData,
   type BookingAction,
   type BookingItem,
   type BusinessProfile,
@@ -277,4 +278,11 @@ export async function getBusinessAnalytics(businessId: string, from: string, to:
   const { data, error } = await client.rpc("get_business_analytics", { p_business_id: businessId, p_from: from, p_to: to });
   if (error) throw toError(error);
   return data as AnalyticsData;
+}
+
+/** Payout account state, total paid out and transfer history (read only; owners only). */
+export async function getBusinessPayouts(businessId: string, limit = 25, offset = 0, client: SupabaseClient = supabase): Promise<PayoutsData> {
+  const { data, error } = await client.rpc("get_business_payouts", { p_business_id: businessId, p_limit: limit, p_offset: offset });
+  if (error) throw toError(error);
+  return data as PayoutsData;
 }

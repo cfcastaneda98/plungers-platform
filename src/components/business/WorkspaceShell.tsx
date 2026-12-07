@@ -14,7 +14,7 @@ const NAV = [
   { slug: "experiences", key: "navExperiences", icon: Compass, built: true, perm: "experience.view" },
   { slug: "bookings", key: "navBookings", icon: CalendarCheck, built: true, perm: "booking.view" },
   { slug: "analytics", key: "navAnalytics", icon: BarChart3, built: true, perm: "analytics.view" },
-  { slug: "payouts", key: "navPayouts", icon: Wallet, built: false, perm: "payouts.view" },
+  { slug: "payouts", key: "navPayouts", icon: Wallet, built: true, perm: "payouts.view" },
   { slug: "verification", key: "navVerification", icon: ShieldCheck, built: false, perm: "verification.view" },
   { slug: "settings", key: "navSettings", icon: Settings, built: true, perm: null },
 ] as const;

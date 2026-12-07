@@ -183,3 +183,15 @@ export interface AnalyticsData {
   top_experiences: { experience_id: string; title: string; bookings: number }[];
   has_history: boolean;
 }
+
+// ---- Payouts (migration 014) ----
+export type PayoutAccountState = "not_connected" | "onboarding_incomplete" | "action_required" | "under_review" | "connected";
+export type TransferStatus = "created" | "reversed" | "failed";
+export interface PayoutTransfer { id: string; created_at: string; amount: number; reversed_amount: number; currency: string; status: TransferStatus; booking_reference: string | null }
+export interface PayoutsData {
+  state: PayoutAccountState;
+  account: { details_submitted: boolean; charges_enabled: boolean; payouts_enabled: boolean; requirements_due_count: number; disabled_reason: string | null; last_synced_at: string | null } | null;
+  paid_out: number; currency: string;
+  balance_available: boolean;
+  transfers: PayoutTransfer[]; transfer_count: number; counted_transfers: number;
+}
