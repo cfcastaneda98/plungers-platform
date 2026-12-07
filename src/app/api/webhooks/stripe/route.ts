@@ -5,6 +5,7 @@ import { isUuid, safeErrorInfo } from '@/lib/booking'
 import Stripe from 'stripe'
 import { recordRefund, refundToLite } from '@/lib/payments/stripeRefunds'
 import { flushNotifications } from '@/lib/notifications/dispatch'
+import { IDENTITY_EVENTS, syncIdentitySession, isIdentityStatus } from '@/lib/identity/identityFlow'
 
 // Rules for this handler:
 //  * Every database call is checked. A real failure throws, we answer 500, and Stripe retries.
@@ -137,6 +138,23 @@ async function handleRefundEvent(event: Stripe.Event) {
   await recordOne(event.data.object as Stripe.Refund)
 }
 
+// Stripe Identity: the current status is read back from Stripe (not trusted from the event), and the database only updates
+// verification sessions that WE registered, so a forged or stray event can neither create nor change anything.
+async function handleIdentityEvent(event: Stripe.Event) {
+  const session = event.data.object as Stripe.Identity.VerificationSession
+  await syncIdentitySession({
+    retrieve: async (id) => {
+      const s = await stripe.identity.verificationSessions.retrieve(id)
+      return { id: s.id, status: s.status, url: null, errorCode: s.last_error?.code ?? null }
+    },
+    record: async (id, status, code) => {
+      if (!isIdentityStatus(status)) return
+      const { error } = await supabaseAdmin.rpc('identity_record', { p_session_id: id, p_status: status, p_error_code: code })
+      if (error) throw error
+    },
+  }, session.id)
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.text()
   const signature = request.headers.get('stripe-signature')
@@ -153,24 +171,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
-  if (REFUND_EVENTS.has(event.type)) {
+  if (REFUND_EVENTS.has(event.type) || IDENTITY_EVENTS.has(event.type)) {
     // Signature already verified above. De-duplicate by event id, then process.
     try {
       const { data: fresh, error: claimError } = await supabaseAdmin.rpc('claim_stripe_event', { p_event_id: event.id, p_type: event.type })
       if (claimError) throw claimError
       if (fresh === false) return NextResponse.json({ received: true, duplicate: true })
       try {
-        await handleRefundEvent(event)
-        await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: true })
-        // Send the "refund issued" e-mail now instead of waiting for the retry job. Best effort: failures here never fail the webhook.
-        await flushNotifications(5).catch((e) => console.error('Notification flush after refund event failed', safeErrorInfo(e)))
+        if (IDENTITY_EVENTS.has(event.type)) {
+          await handleIdentityEvent(event)
+          await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: true })
+        } else {
+          await handleRefundEvent(event)
+          await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: true })
+          // Send the "refund issued" e-mail now instead of waiting for the retry job. Best effort: failures here never fail the webhook.
+          await flushNotifications(5).catch((e) => console.error('Notification flush after refund event failed', safeErrorInfo(e)))
+        }
       } catch (error) {
         await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: false, p_error: safeErrorInfo(error).toString().slice(0, 200) })
         throw error
       }
       return NextResponse.json({ received: true })
     } catch (error) {
-      console.error('Refund webhook error:', safeErrorInfo(error))
+      console.error('Stripe event handler error:', safeErrorInfo(error))
       return NextResponse.json({ error: 'Webhook handler failed' }, { status: 500 })
     }
   }

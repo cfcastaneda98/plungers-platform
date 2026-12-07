@@ -4,6 +4,7 @@ import {
   WorkspaceApiError,
   type AnalyticsData,
   type PayoutsData,
+  type VerificationData,
   type BookingAction,
   type BookingItem,
   type BusinessProfile,
@@ -285,4 +286,27 @@ export async function getBusinessPayouts(businessId: string, limit = 25, offset 
   const { data, error } = await client.rpc("get_business_payouts", { p_business_id: businessId, p_limit: limit, p_offset: offset });
   if (error) throw toError(error);
   return data as PayoutsData;
+}
+
+/** Verification progress for the Verification Center (identity, platform approval and payout readiness stay separate). */
+export async function getVerificationStatus(businessId: string, client: SupabaseClient = supabase): Promise<VerificationData> {
+  const { data, error } = await client.rpc("get_verification_status", { p_business_id: businessId });
+  if (error) throw toError(error);
+  return data as VerificationData;
+}
+
+/** Asks the server for the signed-in owner's Stripe Identity page. Returns Stripe's URL (never stored); the caller redirects to it. */
+export async function startIdentityVerification(businessId: string, client: SupabaseClient = supabase): Promise<string> {
+  const { data: sess } = await client.auth.getSession();
+  const token = sess.session?.access_token;
+  if (!token) throw new WorkspaceApiError("unauthenticated", "Please sign in again.");
+  const res = await fetch("/api/business/verification/identity", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ businessId }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string; code?: string };
+  if (!res.ok || !body.url) {
+    const code = body.code === "forbidden" ? "forbidden" : body.code === "rule" ? "rule" : res.status === 401 ? "unauthenticated" : "unknown";
+    throw new WorkspaceApiError(code as "forbidden" | "rule" | "unauthenticated" | "unknown", body.error || "Something went wrong.");
+  }
+  return body.url;
 }

@@ -195,3 +195,18 @@ export interface PayoutsData {
   balance_available: boolean;
   transfers: PayoutTransfer[]; transfer_count: number; counted_transfers: number;
 }
+
+// ---- Verification Center (migration 015) ----
+export type VerificationOverall = "action_required" | "in_review" | "verified" | "not_approved" | "suspended";
+export type VerificationStepKey = "account_info" | "business_profile" | "identity" | "platform_review";
+export type VerificationStepStatus = "completed" | "action" | "in_progress" | "not_started" | "rejected" | "suspended";
+export interface VerificationStep {
+  key: VerificationStepKey; status: VerificationStepStatus;
+  missing?: string[];                                              // business_profile: which fields are empty
+  state?: "not_started" | "requires_input" | "processing" | "verified" | "canceled"; // identity
+  error_family?: "document" | "selfie" | "other" | null;           // identity
+}
+export interface VerificationData {
+  overall: VerificationOverall; steps_done: number; steps_total: number;
+  steps: VerificationStep[]; can_start_identity: boolean; payout_ready: boolean;
+}
