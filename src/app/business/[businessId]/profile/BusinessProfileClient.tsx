@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, ImagePlus } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ACTIVE_EXPERIENCE_CATEGORIES } from "@/lib/constants";
-import { getBusinessProfile, updateBusinessProfile } from "@/lib/business/api";
+import { changeBusinessImage, getBusinessProfile, updateBusinessProfile } from "@/lib/business/api";
+import ImageUploader from "@/components/business/ImageUploader";
 import { buildPatch, formFromProfile, isDirty, LIMITS, validateForm, type ProfileForm } from "@/lib/business/profileForm";
 import type { BusinessProfile } from "@/lib/business/types";
 import { useWorkspace } from "@/components/business/WorkspaceProvider";
@@ -151,15 +152,10 @@ export default function BusinessProfileClient() {
         <h2 style={{ fontSize: "1.1rem", marginTop: 0 }}>{t("brandAssets")}</h2>
         <p style={{ color: "#777", fontSize: "0.9rem" }}>{t("brandAssetsHint")}</p>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          {[{ url: logo, label: t("uploadLogo"), size: 88 }, { url: cover, label: t("uploadCover"), size: 0 }].map((a) => (
-            <div key={a.label} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ width: a.size || 220, height: a.size || 88, borderRadius: 10, background: "#efece4", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {a.url ? <img src={a.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImagePlus size={24} color="#999" aria-hidden />}
-              </div>
-              <button type="button" disabled style={{ padding: "0.5rem 0.9rem", borderRadius: 8, border: "1px solid #ccc", background: "#f3f3f3", color: "#888" }}>{a.label}</button>
-            </div>
-          ))}
+          <ImageUploader url={logo} alt={t("imgLogoAlt")} width={88} height={88} canEdit={canEdit} uploadLabel={t("uploadLogo")} replaceLabel={t("imgReplaceLogo")}
+            onChange={async (file) => { setProfile(await changeBusinessImage(businessId, "logo", file, profile.logo_url)); }} />
+          <ImageUploader url={cover} alt={t("imgCoverAlt")} width={220} height={88} canEdit={canEdit} uploadLabel={t("uploadCover")} replaceLabel={t("imgReplaceCover")}
+            onChange={async (file) => { setProfile(await changeBusinessImage(businessId, "cover", file, profile.cover_url)); }} />
         </div>
       </section>
 

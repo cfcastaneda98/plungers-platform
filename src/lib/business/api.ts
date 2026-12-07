@@ -24,6 +24,7 @@ import {
   type Workspace,
   type WorkspaceContext,
 } from "./types";
+import { checkImageFile, buildImagePath, objectPathFromUrl, MEDIA_BUCKET, type ImageKind } from "./imageUpload";
 
 // Every call goes through a permission-checking database function (migration 006).
 // Nothing here reads business tables directly.
@@ -309,4 +310,49 @@ export async function startIdentityVerification(businessId: string, client: Supa
     throw new WorkspaceApiError(code as "forbidden" | "rule" | "unauthenticated" | "unknown", body.error || "Something went wrong.");
   }
   return body.url;
+}
+
+// ---- Image uploads (migration 016) ----
+type StorageErr = { message?: string; statusCode?: string | number; status?: number } | null;
+function storageError(error: StorageErr): WorkspaceApiError {
+  const code = Number(error?.statusCode ?? error?.status ?? 0);
+  const msg = (error?.message ?? "").toLowerCase();
+  if (code === 401 || msg.includes("jwt")) return new WorkspaceApiError("unauthenticated", "Please sign in again.");
+  if (code === 403 || msg.includes("row-level security") || msg.includes("not allowed") || msg.includes("unauthorized")) return new WorkspaceApiError("forbidden", "You don't have permission to change images.");
+  if (code === 413 || msg.includes("too large") || msg.includes("exceeded")) return new WorkspaceApiError("invalid", "The image is too large.");
+  return new WorkspaceApiError("unknown", "The upload failed.");
+}
+
+/** Checks the file, uploads it to the business's own folder and returns its public address and storage name. */
+async function uploadImage(businessId: string, kind: ImageKind, file: File, client: SupabaseClient): Promise<{ url: string; path: string }> {
+  const check = await checkImageFile(file);
+  if (!check.ok) throw new WorkspaceApiError("invalid", check.problem);
+  const path = buildImagePath(businessId, kind, check.ext, crypto.randomUUID());
+  const { error } = await client.storage.from(MEDIA_BUCKET).upload(path, file, { contentType: check.contentType, upsert: false, cacheControl: "31536000" });
+  if (error) throw storageError(error as StorageErr);
+  return { url: client.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl, path };
+}
+
+/** Best effort: removing a file that is no longer used must never fail the visible action. */
+async function discardImage(path: string | null, client: SupabaseClient) {
+  if (!path) return;
+  try { await client.storage.from(MEDIA_BUCKET).remove([path]); } catch { /* leftover file is harmless */ }
+}
+
+/** Upload a logo/cover (file) or remove it (file = null). Returns the refreshed profile. */
+export async function changeBusinessImage(businessId: string, kind: "logo" | "cover", file: File | null, previousUrl: string | null, client: SupabaseClient = supabase): Promise<BusinessProfile> {
+  const up = file ? await uploadImage(businessId, kind, file, client) : null;
+  const { data, error } = await client.rpc("set_business_image", { p_business_id: businessId, p_kind: kind, p_url: up?.url ?? null });
+  if (error) { await discardImage(up?.path ?? null, client); throw toError(error); }
+  await discardImage(objectPathFromUrl(previousUrl, businessId), client);
+  return data as BusinessProfile;
+}
+
+/** Upload an experience cover photo (file) or remove it (file = null). Returns the refreshed experience. */
+export async function changeExperienceCover(exp: { id: string; business_id: string; updated_at: string; cover_image_url: string | null }, file: File | null, client: SupabaseClient = supabase): Promise<ExperienceDetail> {
+  const up = file ? await uploadImage(exp.business_id, "experience", file, client) : null;
+  const { data, error } = await client.rpc("set_experience_cover", { p_experience_id: exp.id, p_url: up?.url ?? null, p_expected_updated_at: exp.updated_at });
+  if (error) { await discardImage(up?.path ?? null, client); throw toError(error); }
+  await discardImage(objectPathFromUrl(exp.cover_image_url, exp.business_id), client);
+  return data as ExperienceDetail;
 }

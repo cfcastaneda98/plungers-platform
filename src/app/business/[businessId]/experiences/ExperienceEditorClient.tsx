@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Loader2, ImagePlus } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ACTIVE_EXPERIENCE_CATEGORIES } from "@/lib/constants";
-import { createExperience, getExperienceForEdit, submitExperienceForReview, updateExperience } from "@/lib/business/api";
+import ImageUploader from "@/components/business/ImageUploader";
+import { changeExperienceCover, createExperience, getExperienceForEdit, submitExperienceForReview, updateExperience } from "@/lib/business/api";
 import {
   buildExperiencePatch, emptyExperienceForm, formFromExperience, isExperienceDirty, LANGUAGE_OPTIONS, validateExperience, type ExperienceForm,
 } from "@/lib/business/experienceForm";
@@ -239,10 +240,11 @@ export default function ExperienceEditorClient({ experienceId }: { experienceId?
       <section style={card}>
         <h2 style={{ fontSize: "1.1rem", marginTop: 0 }}>{t("edSecPhotos")}</h2>
         <p style={{ color: "#777", fontSize: "0.9rem" }}>{t("edPhotosHint")}</p>
-        <div style={{ width: 220, height: 110, borderRadius: 10, background: "#efece4", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {cover ? <img src={cover} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImagePlus size={26} color="#999" aria-hidden />}
-        </div>
+        {isNew || !exp ? <p style={{ color: "#555" }}>{t("imgSaveFirst")}</p> : (
+          <ImageUploader url={cover} alt={t("imgExperienceAlt")} width={220} height={110} canEdit={!readOnly} uploadLabel={t("expPhotoUpload")} replaceLabel={t("expPhotoReplace")}
+            note={locked ? t("imgLocked") : review === "approved" ? t("imgApprovedWarn") : undefined}
+            onChange={async (file) => { setExp(await changeExperienceCover(exp, file)); }} />
+        )}
       </section>
 
       {problemText && (
