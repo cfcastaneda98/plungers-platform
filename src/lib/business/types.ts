@@ -122,7 +122,15 @@ export interface BookingItem {
   special_requests: string | null; // hidden after the 3-month window
   guest_details_visible: boolean;
   payment_status: string;
+  decline_reason: string | null;
+  refund_status: RefundStatus | null;
+  refund_amount: number | string | null;
 }
+
+export type RefundStatus = "awaiting_approval" | "requested" | "processing" | "succeeded" | "failed" | "not_needed";
+
+export interface RefundPreview { percent: number; amount: number; currency: string; notifications_ready: boolean; needs_owner_approval: boolean }
+export type BookingAction = "confirm" | "decline" | "cancel" | "attended" | "no_show";
 
 export interface OverviewData {
   business_name: string;

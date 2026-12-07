@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, Loader2, Search, Users, ChevronDown } from "lucide-react";
-import { getBusinessBookings } from "@/lib/business/api";
-import { bookingsToCsv, kpis, matchesSearch, matchesTab, todayInMountainTime, type BookingTab } from "@/lib/business/bookings";
-import type { BookingItem } from "@/lib/business/types";
+import { bookingAction, getBusinessBookings, getRefundPreview, processBookingRefund, sendQueuedNotifications } from "@/lib/business/api";
+import { availableActions, bookingsToCsv, kpis, matchesSearch, matchesTab, canSendRefund, refundOpen, todayInMountainTime, type BookingTab } from "@/lib/business/bookings";
+import type { BookingAction, BookingItem, RefundPreview } from "@/lib/business/types";
 import { useWorkspace } from "@/components/business/WorkspaceProvider";
 
 const PAGE = 50;
@@ -21,6 +21,7 @@ const STATUS_TONE: Record<string, [string, string]> = {
   canceled: ["#e5e5e5", "#555"], declined: ["#fde4e1", "#a3261c"], postponed: ["#ffe9c7", "#8a5200"],
 };
 const TILE: Record<string, [string, string]> = { approved: ["#e1f7f5", "#0f766e"], pending: ["#fbf0b8", "#8a6d00"], completed: ["#e3ecfb", "#1c4a8f"] };
+const ACT_KEY: Record<BookingAction, string> = { confirm: "bkActConfirm", decline: "bkActDecline", cancel: "bkActCancel", attended: "bkActAttended", no_show: "bkActNoShow" };
 const PAY_KEY: Record<string, string> = { succeeded: "bkPayPaid", unpaid: "bkPayUnpaid", refunded: "bkPayRefunded", partially_refunded: "bkPayPartial", failed: "bkPayFailed", pending: "bkPayPending" };
 
 export default function BookingsClient() {
@@ -38,6 +39,12 @@ export default function BookingsClient() {
   const [shown, setShown] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [exportNote, setExportNote] = useState("");
+  const [asking, setAsking] = useState<{ id: string; action: "decline" | "cancel" } | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<RefundPreview | null>(null);
+  const [confirmingRefund, setConfirmingRefund] = useState<string | null>(null);
+  const [actNote, setActNote] = useState<{ id: string; text: string; bad: boolean } | null>(null);
 
   const reload = useCallback(() => { setLoadFailed(false); setVersion((v) => v + 1); }, []);
 
@@ -69,6 +76,55 @@ export default function BookingsClient() {
     return new Intl.DateTimeFormat(bcp47, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
   };
   const money = (b: BookingItem) => { try { return new Intl.NumberFormat(bcp47, { style: "currency", currency: b.currency || "USD" }).format(b.total_amount); } catch { return `${b.currency} ${b.total_amount.toFixed(2)}`; } };
+
+  const errKey = (code?: string) =>
+    code === "forbidden" ? "bkActErrForbidden" : code === "rule" ? "bkActErrRule" : code === "invalid" ? "bkActErrInvalid" : code === "changed" ? "bkActErrChanged" : "bkActErrUnknown";
+
+  async function openReasonForm(b: BookingItem, action: "decline" | "cancel") {
+    setAsking({ id: b.booking_id, action }); setReason(""); setActNote(null); setPreview(null); setConfirmingRefund(null);
+    try { setPreview(await getRefundPreview(b.booking_id, action)); } catch { setActNote({ id: b.booking_id, text: t("bkActErrUnknown"), bad: true }); setAsking(null); }
+  }
+
+  async function run(b: BookingItem, action: BookingAction, why?: string) {
+    if (busy) return;
+    setBusy(true); setActNote(null);
+    try {
+      const res = await bookingAction(b.booking_id, action, why);
+      const refundLine = res.refund_status ? ` ${t(can("booking.refund") ? "bkActDoneRefundOwner" : "bkActDoneRefundManager")}` : "";
+      setAsking(null); setReason(""); setPreview(null);
+      setActNote({ id: b.booking_id, text: `${t("bkActDone")}${refundLine}`, bad: false });
+      reload();
+      if (action === "decline" || action === "cancel") {
+        const mode = await sendQueuedNotifications();
+        setActNote({ id: b.booking_id, text: `${t("bkActDone")} ${t(mode === "production" ? "bkActGuestEmailed" : mode === "test" ? "bkNotifyTest" : "bkNotifyQueued")}${refundLine}`, bad: mode !== "production" });
+      }
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "unauthenticated") { router.replace(`/auth/login?redirect=${encodeURIComponent(`/business/${businessId}/bookings`)}`); return; }
+      setActNote({ id: b.booking_id, text: t(errKey(code)), bad: true });
+      if (code === "rule") reload();
+    } finally { setBusy(false); }
+  }
+
+  async function sendRefund(b: BookingItem) {
+    if (busy) return;
+    const amount = Number(b.refund_amount);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    setBusy(true); setActNote(null);
+    try {
+      const state = await processBookingRefund(b.booking_id, amount);
+      setConfirmingRefund(null);
+      setActNote({ id: b.booking_id, text: t(state === "refunded" ? "bkRefundSentDone" : state === "not_needed" ? "bkRefundNotNeeded" : "bkRefundSentPending"), bad: false });
+      reload();
+      const mode = await sendQueuedNotifications();
+      if (mode !== "production") setActNote({ id: b.booking_id, text: `${t(state === "refunded" ? "bkRefundSentDone" : "bkRefundSentPending")} ${t(mode === "test" ? "bkNotifyTest" : "bkNotifyQueued")}`, bad: true });
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "unauthenticated") { router.replace(`/auth/login?redirect=${encodeURIComponent(`/business/${businessId}/bookings`)}`); return; }
+      setActNote({ id: b.booking_id, text: t(errKey(code)), bad: true });
+      setConfirmingRefund(null); reload();
+    } finally { setBusy(false); }
+  }
 
   function onExport() {
     setExportNote("");
@@ -189,6 +245,81 @@ export default function BookingsClient() {
                             )}
                           </dl>
                         )}
+                        {open && (() => {
+                          const acts = availableActions(b, today, can);
+                          const ownerCanSend = canSendRefund(b, can);
+                          const refundAmount = Number(b.refund_amount);
+                          const refundMoney = Number.isFinite(refundAmount) && refundAmount > 0 ? new Intl.NumberFormat(bcp47, { style: "currency", currency: b.currency || "USD" }).format(refundAmount) : "";
+                          const btn = (danger: boolean) => ({ padding: "0.5rem 1.1rem", borderRadius: 10, border: `1px solid ${danger ? "#a3261c" : "#0f4c4c"}`, background: "#fff", color: danger ? "#a3261c" : "#0f4c4c", fontWeight: 600, cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1 }) as const;
+                          const refundStateKey = b.refund_status === "succeeded" ? "bkRefundDone" : b.refund_status === "failed" ? "bkRefundFailed" : b.refund_status === "awaiting_approval" ? "bkRefundAwaiting" : b.refund_status === "processing" ? "bkRefundProcessing" : b.refund_status === "not_needed" ? "bkRefundNotNeeded" : "bkRefundWaiting";
+                          const noteBox = actNote && actNote.id === b.booking_id ? actNote : null;
+                          return (
+                            <div style={{ margin: "0 0 1rem 80px" }}>
+                              {(b.reservation_status === "declined" || b.reservation_status === "canceled") && b.decline_reason && (
+                                <p style={{ margin: "0 0 0.6rem", fontSize: "0.9rem", color: "#555" }}><strong>{t("bkReason")}:</strong> {b.decline_reason}</p>
+                              )}
+                              {b.refund_status && (
+                                <p style={{ margin: "0 0 0.6rem", fontSize: "0.9rem", color: b.refund_status === "failed" ? "#a3261c" : "#555" }}>
+                                  <strong>{t("bkRefund")}:</strong> {refundMoney ? `${refundMoney} — ` : ""}{t(refundStateKey)}
+                                </p>
+                              )}
+                              {(acts.length > 0 || ownerCanSend) && !asking && confirmingRefund !== b.booking_id && (
+                                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                                  {acts.map((a) => (
+                                    <button key={a} type="button" disabled={busy} style={btn(a === "decline" || a === "cancel" || a === "no_show")}
+                                      onClick={() => { if (a === "decline" || a === "cancel") void openReasonForm(b, a); else void run(b, a); }}>
+                                      {t(ACT_KEY[a])}
+                                    </button>
+                                  ))}
+                                  {ownerCanSend && refundMoney && <button type="button" disabled={busy} style={btn(false)} onClick={() => { setConfirmingRefund(b.booking_id); setActNote(null); }}>{t("bkReviewRefund")}</button>}
+                                </div>
+                              )}
+                              {confirmingRefund === b.booking_id && (
+                                <div role="group" aria-label={t("bkReviewRefund")} style={{ border: "1px solid #a3261c", borderRadius: 12, padding: "1rem", maxWidth: 460, background: "#fffaf9" }}>
+                                  <p style={{ margin: "0 0 0.6rem", fontWeight: 700 }}>{t("bkRefundConfirmTitle")}</p>
+                                  <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "0.3rem 1rem", fontSize: "0.92rem" }}>
+                                    <dt style={{ color: "#777" }}>{t("bkReference")}</dt><dd style={{ margin: 0 }}>{b.reference ?? b.booking_id.slice(0, 8).toUpperCase()}</dd>
+                                    <dt style={{ color: "#777" }}>{t("bkExperience")}</dt><dd style={{ margin: 0 }}>{b.experience_title}</dd>
+                                    <dt style={{ color: "#777" }}>{t("bkGuest")}</dt><dd style={{ margin: 0 }}>{b.guest_name || "—"}</dd>
+                                    <dt style={{ color: "#777" }}>{t("bkPaid")}</dt><dd style={{ margin: 0 }}>{money(b)}</dd>
+                                    <dt style={{ color: "#777" }}>{t("bkRefundAmount")}</dt><dd style={{ margin: 0, fontWeight: 700, color: "#a3261c" }}>{refundMoney}</dd>
+                                  </dl>
+                                  <p style={{ margin: "0.7rem 0", fontSize: "0.85rem", color: "#666" }}>{t("bkRefundIrreversible")}</p>
+                                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                                    <button type="button" disabled={busy} onClick={() => void sendRefund(b)} style={{ ...btn(true), background: "#a3261c", color: "#fff" }}>{busy ? t("saving") : t("bkRefundSend", { amount: refundMoney })}</button>
+                                    <button type="button" disabled={busy} style={btn(false)} onClick={() => setConfirmingRefund(null)}>{t("bkActBack")}</button>
+                                  </div>
+                                </div>
+                              )}
+                              {!ownerCanSend && refundOpen(b) && !asking && <p style={{ margin: "0.4rem 0 0", fontSize: "0.85rem", color: "#666" }}>{t("bkRefundOwnerOnly")}</p>}
+                              {asking && asking.id === b.booking_id && (
+                                <form onSubmit={(e) => { e.preventDefault(); void run(b, asking.action, reason); }} style={{ display: "grid", gap: "0.5rem", maxWidth: 460 }}>
+                                  <label htmlFor={`why-${b.booking_id}`} style={{ fontWeight: 600 }}>{t("bkReasonLabel")}</label>
+                                  <textarea id={`why-${b.booking_id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} required
+                                    style={{ padding: "0.6rem", border: "1px solid #cfcfcf", borderRadius: 8, font: "inherit" }} />
+                                  <p style={{ margin: 0, fontSize: "0.8rem", color: "#777" }}>{t("bkReasonRules")}</p>
+                                  {!preview ? <p role="status" style={{ margin: 0, fontSize: "0.85rem", color: "#666" }}>{t("loading")}</p> : (
+                                    <>
+                                      <p style={{ margin: 0, fontSize: "0.9rem", color: "#333" }}>
+                                        {preview.amount > 0
+                                          ? t("bkRefundPreview", { amount: new Intl.NumberFormat(bcp47, { style: "currency", currency: preview.currency }).format(preview.amount), percent: preview.percent })
+                                          : b.payment_status === "succeeded" || b.payment_status === "partially_refunded" ? t("bkRefundPolicyNone") : t("bkNoRefundNotice")}
+                                      </p>
+                                      {preview.amount > 0 && <p style={{ margin: 0, fontSize: "0.85rem", color: "#666" }}>{t(preview.needs_owner_approval ? "bkRefundNeedsOwner" : "bkRefundYouReview")}</p>}
+                                      <p style={{ margin: 0, fontSize: "0.85rem", color: "#666" }}>{t("bkGuestWillBeEmailed")}</p>
+                                      {!preview.notifications_ready && <p role="alert" style={{ margin: 0, fontSize: "0.85rem", color: "#a3261c" }}>{t("bkNotificationsOff")}</p>}
+                                    </>
+                                  )}
+                                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                                    <button type="submit" disabled={busy || !preview || !preview.notifications_ready || reason.trim().length < 3} style={{ ...btn(true), background: "#a3261c", color: "#fff", opacity: busy || !preview || !preview.notifications_ready || reason.trim().length < 3 ? 0.6 : 1 }}>{busy ? t("saving") : t(asking.action === "decline" ? "bkActDeclineConfirm" : "bkActCancelConfirm")}</button>
+                                    <button type="button" disabled={busy} style={btn(false)} onClick={() => { setAsking(null); setReason(""); setPreview(null); }}>{t("bkActBack")}</button>
+                                  </div>
+                                </form>
+                              )}
+                              {noteBox && <p role="status" style={{ margin: "0.6rem 0 0", fontSize: "0.9rem", color: noteBox.bad ? "#a3261c" : "#14633a" }}>{noteBox.text}</p>}
+                            </div>
+                          );
+                        })()}
                       </li>
                     );
                   })}

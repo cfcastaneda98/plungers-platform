@@ -1,4 +1,4 @@
-import type { BookingItem } from "./types";
+import type { BookingAction, BookingItem } from "./types";
 
 export type BookingTab = "all" | "upcoming" | "pending" | "completed" | "cancelled";
 
@@ -53,3 +53,27 @@ export function bookingsToCsv(items: BookingItem[]): string {
   ]);
   return "﻿" + [CSV_HEADERS as readonly unknown[], ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
+
+/**
+ * Which buttons to show. This only mirrors the rules enforced by the database (migration 011); the database decides.
+ * `can` is the workspace permission check.
+ */
+export function availableActions(b: BookingItem, today: string, can: (permission: string) => boolean): BookingAction[] {
+  const out: BookingAction[] = [];
+  const s = b.reservation_status;
+  if (s === "pending" && b.booking_date >= today && can("booking.confirm")) out.push("confirm");
+  if (s === "pending" && can("booking.confirm")) out.push("decline");
+  if ((s === "pending" || s === "approved") && b.booking_date >= today && can("booking.cancel")) out.push("cancel");
+  if ((s === "approved" || s === "completed") && b.booking_date <= today && can("booking.attendance")) {
+    if (b.attendance_status !== "attended") out.push("attended");
+    if (b.attendance_status !== "no_show") out.push("no_show");
+  }
+  return out;
+}
+
+/** A refund that exists in our system but has not reached Stripe yet (or needs another try). */
+export const refundOpen = (b: BookingItem) =>
+  b.refund_status === "awaiting_approval" || b.refund_status === "requested" || b.refund_status === "failed" || b.refund_status === "processing";
+
+/** Only owners (booking.refund) may send it. */
+export const canSendRefund = (b: BookingItem, can: (permission: string) => boolean) => refundOpen(b) && can("booking.refund");

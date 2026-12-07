@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import {
   WorkspaceApiError,
+  type BookingAction,
   type BookingItem,
   type BusinessProfile,
   type OverviewData,
@@ -9,6 +10,7 @@ import {
   type ExperienceItem,
   type ExperiencePatch,
   type PublicationTarget,
+  type RefundPreview,
   type ProfilePatch,
   type Workspace,
   type WorkspaceContext,
@@ -118,4 +120,62 @@ export async function getBusinessOverview(businessId: string, client: SupabaseCl
     revenue: d.revenue ? { ...d.revenue, total: Number(d.revenue.total), last30_total: Number(d.revenue.last30_total), daily: d.revenue.daily.map((x) => ({ day: x.day, amount: Number(x.amount) })) } : null,
     rating: { average: d.rating.average === null ? null : Number(d.rating.average), count: d.rating.count },
   };
+}
+
+/** Confirm / decline / cancel / attendance. The database checks permission, state, date and policy; nothing here is trusted. */
+export async function bookingAction(bookingId: string, action: BookingAction, reason?: string, client: SupabaseClient = supabase): Promise<{ refund_status: string | null; refund_amount: number | null }> {
+  const { data, error } = await client.rpc("host_booking_action", { p_booking_id: bookingId, p_action: action, p_reason: reason ?? null });
+  if (error) throw toError(error);
+  const d = data as { refund_status?: string | null; refund_amount?: number | string | null } | null;
+  return { refund_status: d?.refund_status ?? null, refund_amount: d?.refund_amount == null ? null : Number(d.refund_amount) };
+}
+
+/** What a decline / cancel would refund under the current policy (shown before the host confirms). */
+export async function getRefundPreview(bookingId: string, action: "decline" | "cancel", client: SupabaseClient = supabase): Promise<RefundPreview> {
+  const { data, error } = await client.rpc("get_refund_preview", { p_booking_id: bookingId, p_action: action });
+  if (error) throw toError(error);
+  const d = data as RefundPreview;
+  return { ...d, amount: Number(d.amount) };
+}
+
+/**
+ * Asks our server to send a queued refund to Stripe. `expectedAmount` is exactly what the person confirmed on screen;
+ * if the real amount differs the server refuses (code "changed").
+ */
+export async function processBookingRefund(bookingId: string, expectedAmount: number, client: SupabaseClient = supabase): Promise<"refunded" | "pending" | "not_needed"> {
+  const { data: sess } = await client.auth.getSession();
+  const token = sess.session?.access_token;
+  if (!token) throw new WorkspaceApiError("unauthenticated", "Not signed in");
+  let res: Response;
+  try {
+    res = await fetch("/api/business/refund", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ bookingId, expectedAmount }) });
+  } catch {
+    throw new WorkspaceApiError("unknown", "Network error");
+  }
+  const body = (await res.json().catch(() => ({}))) as { state?: string; code?: string };
+  if (res.ok) return body.state === "refunded" || body.state === "not_needed" ? body.state : "pending";
+  if (res.status === 401) throw new WorkspaceApiError("unauthenticated", "Not signed in");
+  if (res.status === 403) throw new WorkspaceApiError("forbidden", "Permission denied");
+  if (res.status === 409 && body.code === "amount_changed") throw new WorkspaceApiError("changed", "Amount changed");
+  if (res.status === 409) throw new WorkspaceApiError("rule", body.code ?? "Nothing to refund");
+  throw new WorkspaceApiError("unknown", "Refund failed");
+}
+
+/**
+ * Tells the server to send any queued guest e-mails now. Best effort: a retry job also sends them.
+ * Returns how e-mail is configured: "test" (copies go to a test address, guests are NOT e-mailed), "production",
+ * or null (not configured: messages stay queued).
+ */
+export async function sendQueuedNotifications(client: SupabaseClient = supabase): Promise<"test" | "production" | null> {
+  try {
+    const { data: sess } = await client.auth.getSession();
+    const token = sess.session?.access_token;
+    if (!token) return null;
+    const res = await fetch("/api/business/notify", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { configured?: boolean; mode?: string | null };
+    return body.configured && (body.mode === "test" || body.mode === "production") ? body.mode : null;
+  } catch {
+    return null; // the retry job will send them
+  }
 }
