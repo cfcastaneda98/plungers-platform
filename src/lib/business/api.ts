@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import {
   WorkspaceApiError,
+  type AnalyticsData,
   type BookingAction,
   type BookingItem,
   type BusinessProfile,
@@ -269,4 +270,11 @@ export async function requestBusinessClosure(businessId: string, reason: string 
 export async function cancelBusinessClosure(businessId: string, client: SupabaseClient = supabase): Promise<void> {
   const { error } = await client.rpc("cancel_business_closure", { p_business_id: businessId });
   if (error) throw toError(error);
+}
+
+/** Analytics for a date range (YYYY-MM-DD, in the business time zone). The database refuses ranges over 366 days. */
+export async function getBusinessAnalytics(businessId: string, from: string, to: string, client: SupabaseClient = supabase): Promise<AnalyticsData> {
+  const { data, error } = await client.rpc("get_business_analytics", { p_business_id: businessId, p_from: from, p_to: to });
+  if (error) throw toError(error);
+  return data as AnalyticsData;
 }

@@ -168,3 +168,18 @@ export interface TeamInvitation { invitation_id: string; email: string; role: In
 export interface TeamData { can_manage: boolean; members: TeamMember[]; invitations: TeamInvitation[] }
 export interface CreatedInvitation { invitation_id: string; token: string; expires_at: string; role: InvitableRole }
 export interface InvitationPreview { business_name: string; role: InvitableRole }
+
+// ---- Analytics (migration 013) ----
+export interface AnalyticsDay { day: string; gross: number; bookings: number }
+export interface AnalyticsData {
+  timezone: string; today: string; currency: string;
+  range: { from: string; to: string; days: number };
+  previous: { from: string; to: string };
+  gross: { current: number; previous: number; change_pct: number | null };
+  refunded: number; net: number;
+  bookings: { current: number; previous: number; cancelled: number; change_pct: number | null };
+  average_value: number | null; paid_bookings: number; completed: number;
+  daily: AnalyticsDay[];
+  top_experiences: { experience_id: string; title: string; bookings: number }[];
+  has_history: boolean;
+}
