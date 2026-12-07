@@ -146,3 +146,25 @@ export interface OverviewData {
   rating: { average: number | null; count: number };
   onboarding: { has_description: boolean; has_experience: boolean; has_published: boolean };
 }
+
+// ---------------------------------------------------------------- Settings (migration 012)
+export type BookingsTabPreference = "all" | "upcoming" | "pending" | "completed" | "cancelled";
+export type NotificationKey = "new_bookings" | "booking_changes" | "account_alerts" | "product_updates";
+export type AppLanguage = "en" | "es-mx";
+
+export interface SettingsOverview {
+  account: { full_name: string | null; email: string | null; phone: string | null };
+  preferences: { language: AppLanguage | null; bookings_default_tab: BookingsTabPreference };
+  business_timezone: string;
+  notifications: Record<NotificationKey, boolean>;
+  /** Only present for the owner (account.close). */
+  closure: { id: string; status: string; requested_at: string; grace_ends_at: string } | null;
+}
+
+export type InvitableRole = "manager" | "staff";
+
+export interface TeamMember { member_id: string; full_name: string | null; email: string | null; role: WorkspaceRole; joined_at: string; is_you: boolean }
+export interface TeamInvitation { invitation_id: string; email: string; role: InvitableRole; created_at: string; expires_at: string }
+export interface TeamData { can_manage: boolean; members: TeamMember[]; invitations: TeamInvitation[] }
+export interface CreatedInvitation { invitation_id: string; token: string; expires_at: string; role: InvitableRole }
+export interface InvitationPreview { business_name: string; role: InvitableRole }

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, Loader2, Search, Users, ChevronDown } from "lucide-react";
-import { bookingAction, getBusinessBookings, getRefundPreview, processBookingRefund, sendQueuedNotifications } from "@/lib/business/api";
+import { bookingAction, getBusinessBookings, getSettingsOverview, getRefundPreview, processBookingRefund, sendQueuedNotifications } from "@/lib/business/api";
 import { availableActions, bookingsToCsv, kpis, matchesSearch, matchesTab, canSendRefund, refundOpen, todayInMountainTime, type BookingTab } from "@/lib/business/bookings";
 import type { BookingAction, BookingItem, RefundPreview } from "@/lib/business/types";
 import { useWorkspace } from "@/components/business/WorkspaceProvider";
@@ -35,7 +35,15 @@ export default function BookingsClient() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<BookingTab>("all");
+  const tabTouched = useRef(false);
   const [query, setQuery] = useState("");
+
+  // Start on the tab saved in Settings. A failure or a click on a tab first leaves "all" in place.
+  useEffect(() => {
+    let active = true;
+    getSettingsOverview(businessId).then((d) => { if (active && !tabTouched.current) setTab(d.preferences.bookings_default_tab); }).catch(() => {});
+    return () => { active = false; };
+  }, [businessId]);
   const [shown, setShown] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [exportNote, setExportNote] = useState("");
@@ -191,7 +199,7 @@ export default function BookingsClient() {
         </div>
         <div role="tablist" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", margin: "0.9rem 0 0.5rem" }}>
           {TABS.map((x) => (
-            <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => { setTab(x.value); setShown(PAGE); }}
+            <button key={x.value} role="tab" aria-selected={tab === x.value} onClick={() => { tabTouched.current = true; setTab(x.value); setShown(PAGE); }}
               style={{ padding: "0.45rem 1.1rem", borderRadius: 99, border: "none", cursor: "pointer", fontWeight: 600, background: tab === x.value ? "#0f4c4c" : "#ece9e1", color: tab === x.value ? "#fff" : "#333" }}>
               {t(x.key)}
             </button>

@@ -16,7 +16,7 @@ const NAV = [
   { slug: "analytics", key: "navAnalytics", icon: BarChart3, built: false, perm: "analytics.view" },
   { slug: "payouts", key: "navPayouts", icon: Wallet, built: false, perm: "payouts.view" },
   { slug: "verification", key: "navVerification", icon: ShieldCheck, built: false, perm: "verification.view" },
-  { slug: "settings", key: "navSettings", icon: Settings, built: false, perm: "settings.manage" },
+  { slug: "settings", key: "navSettings", icon: Settings, built: true, perm: null },
 ] as const;
 
 export default function WorkspaceShell({ children }: { children: ReactNode }) {

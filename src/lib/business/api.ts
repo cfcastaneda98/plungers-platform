@@ -5,7 +5,13 @@ import {
   type BookingAction,
   type BookingItem,
   type BusinessProfile,
+  type CreatedInvitation,
+  type InvitableRole,
+  type InvitationPreview,
+  type NotificationKey,
   type OverviewData,
+  type SettingsOverview,
+  type TeamData,
   type ExperienceDetail,
   type ExperienceItem,
   type ExperiencePatch,
@@ -178,4 +184,89 @@ export async function sendQueuedNotifications(client: SupabaseClient = supabase)
   } catch {
     return null; // the retry job will send them
   }
+}
+
+// ---------------------------------------------------------------- Settings, team and closure (migration 012)
+// Every call below is a permission-checking database function. The screen only mirrors what the database allows.
+
+export async function getSettingsOverview(businessId: string, client: SupabaseClient = supabase): Promise<SettingsOverview> {
+  const { data, error } = await client.rpc("get_settings_overview", { p_business_id: businessId });
+  if (error) throw toError(error);
+  return data as SettingsOverview;
+}
+
+/** Name and phone only. E-mail changes go through Supabase Auth (see changeEmail). */
+export async function updateMyAccount(patch: { full_name?: string; phone?: string | null }, client: SupabaseClient = supabase) {
+  const { data, error } = await client.rpc("update_my_account", { p_patch: patch });
+  if (error) throw toError(error);
+  return data as SettingsOverview["account"];
+}
+
+export async function updateMyPreferences(patch: Partial<SettingsOverview["preferences"]>, client: SupabaseClient = supabase) {
+  const { data, error } = await client.rpc("update_my_preferences", { p_patch: patch });
+  if (error) throw toError(error);
+  return data as SettingsOverview["preferences"];
+}
+
+export async function setNotificationPreference(businessId: string, key: NotificationKey, enabled: boolean, client: SupabaseClient = supabase): Promise<void> {
+  const { error } = await client.rpc("set_notification_preference", { p_business_id: businessId, p_event_key: key, p_enabled: enabled });
+  if (error) throw toError(error);
+}
+
+export async function setBusinessTimezone(businessId: string, timezone: string, client: SupabaseClient = supabase): Promise<string> {
+  const { data, error } = await client.rpc("set_business_timezone", { p_business_id: businessId, p_timezone: timezone });
+  if (error) throw toError(error);
+  return data as string;
+}
+
+export async function getBusinessTeam(businessId: string, client: SupabaseClient = supabase): Promise<TeamData> {
+  const { data, error } = await client.rpc("get_business_team", { p_business_id: businessId });
+  if (error) throw toError(error);
+  return data as TeamData;
+}
+
+/** The raw token comes back exactly once. Only its hash is stored, so it cannot be shown again. */
+export async function createBusinessInvitation(businessId: string, email: string, role: InvitableRole, client: SupabaseClient = supabase): Promise<CreatedInvitation> {
+  const { data, error } = await client.rpc("create_business_invitation", { p_business_id: businessId, p_email: email, p_role: role });
+  if (error) throw toError(error);
+  return data as CreatedInvitation;
+}
+
+export async function revokeBusinessInvitation(invitationId: string, client: SupabaseClient = supabase): Promise<void> {
+  const { error } = await client.rpc("revoke_business_invitation", { p_invitation_id: invitationId });
+  if (error) throw toError(error);
+}
+
+export async function setMemberRole(memberId: string, role: InvitableRole, client: SupabaseClient = supabase): Promise<void> {
+  const { error } = await client.rpc("set_business_member_role", { p_member_id: memberId, p_role: role });
+  if (error) throw toError(error);
+}
+
+export async function removeMember(memberId: string, client: SupabaseClient = supabase): Promise<void> {
+  const { error } = await client.rpc("remove_business_member", { p_member_id: memberId });
+  if (error) throw toError(error);
+}
+
+export async function previewInvitation(tokenHash: string, client: SupabaseClient = supabase): Promise<InvitationPreview> {
+  const { data, error } = await client.rpc("preview_business_invitation", { p_token_hash: tokenHash });
+  if (error) throw toError(error);
+  return data as InvitationPreview;
+}
+
+/** Returns the id of the business the person joined. */
+export async function acceptInvitation(tokenHash: string, client: SupabaseClient = supabase): Promise<string> {
+  const { data, error } = await client.rpc("accept_business_invitation", { p_token_hash: tokenHash });
+  if (error) throw toError(error);
+  return data as string;
+}
+
+export async function requestBusinessClosure(businessId: string, reason: string | null, client: SupabaseClient = supabase) {
+  const { data, error } = await client.rpc("request_business_closure", { p_business_id: businessId, p_reason: reason });
+  if (error) throw toError(error);
+  return data as { request_id: string; grace_ends_at: string; open_bookings: number };
+}
+
+export async function cancelBusinessClosure(businessId: string, client: SupabaseClient = supabase): Promise<void> {
+  const { error } = await client.rpc("cancel_business_closure", { p_business_id: businessId });
+  if (error) throw toError(error);
 }
