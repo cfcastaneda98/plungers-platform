@@ -3,6 +3,8 @@ import { stripe } from '@/lib/stripe'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { isUuid, safeErrorInfo } from '@/lib/booking'
 import Stripe from 'stripe'
+import { recordRefund, refundToLite } from '@/lib/payments/stripeRefunds'
+import { flushNotifications } from '@/lib/notifications/dispatch'
 
 // Rules for this handler:
 //  * Every database call is checked. A real failure throws, we answer 500, and Stripe retries.
@@ -113,6 +115,28 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   if (error) throw error
 }
 
+// Refund events keep our ledger in step with Stripe, including refunds made in the Stripe Dashboard and partial refunds.
+// The ledger is recomputed from Stripe's refund objects (never incremented), and the database ignores stale or less-final
+// updates, so repeated or out-of-order deliveries cannot double count or downgrade a settled refund.
+const REFUND_EVENTS = new Set(['refund.created', 'refund.updated', 'refund.failed', 'charge.refund.updated', 'charge.refunded'])
+
+async function handleRefundEvent(event: Stripe.Event) {
+  const recordOne = (r: Stripe.Refund) => {
+    const lite = refundToLite(r)
+    const requestId = lite.metadata.refund_request_id ?? null
+    return recordRefund(lite, requestId, requestId ? 'plungers' : 'external', event.created)
+  }
+  if (event.type === 'charge.refunded') {
+    const charge = event.data.object as Stripe.Charge
+    const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id
+    if (!pi) return
+    const list = await stripe.refunds.list({ payment_intent: pi, limit: 100 })
+    for (const r of list.data) await recordOne(r)
+    return
+  }
+  await recordOne(event.data.object as Stripe.Refund)
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.text()
   const signature = request.headers.get('stripe-signature')
@@ -127,6 +151,28 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Webhook signature verification failed:', safeErrorInfo(error))
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
+  }
+
+  if (REFUND_EVENTS.has(event.type)) {
+    // Signature already verified above. De-duplicate by event id, then process.
+    try {
+      const { data: fresh, error: claimError } = await supabaseAdmin.rpc('claim_stripe_event', { p_event_id: event.id, p_type: event.type })
+      if (claimError) throw claimError
+      if (fresh === false) return NextResponse.json({ received: true, duplicate: true })
+      try {
+        await handleRefundEvent(event)
+        await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: true })
+        // Send the "refund issued" e-mail now instead of waiting for the retry job. Best effort: failures here never fail the webhook.
+        await flushNotifications(5).catch((e) => console.error('Notification flush after refund event failed', safeErrorInfo(e)))
+      } catch (error) {
+        await supabaseAdmin.rpc('finish_stripe_event', { p_event_id: event.id, p_ok: false, p_error: safeErrorInfo(error).toString().slice(0, 200) })
+        throw error
+      }
+      return NextResponse.json({ received: true })
+    } catch (error) {
+      console.error('Refund webhook error:', safeErrorInfo(error))
+      return NextResponse.json({ error: 'Webhook handler failed' }, { status: 500 })
+    }
   }
 
   try {
