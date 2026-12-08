@@ -73,7 +73,7 @@ export default function BookingsClient() {
   const visible = useMemo(() => {
     const list = (items ?? []).filter((b) => matchesTab(b, tab, today) && matchesSearch(b, query));
     // upcoming reads best soonest-first; everything else newest-first (as the database returns it)
-    return tab === "upcoming" ? [...list].sort((a, b) => (a.booking_date + (a.booking_time ?? "")).localeCompare(b.booking_date + (b.booking_time ?? ""))) : list;
+    return tab === "upcoming" ? [...list].sort((a, b) => ((a.booking_date ?? "") + (a.booking_time ?? "")).localeCompare((b.booking_date ?? "") + (b.booking_time ?? ""))) : list;
   }, [items, tab, query, today]);
 
   const bcp47 = locale === "es-mx" ? "es-MX" : locale;
@@ -83,7 +83,7 @@ export default function BookingsClient() {
     const [h, m] = tm.split(":").map(Number);
     return new Intl.DateTimeFormat(bcp47, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
   };
-  const money = (b: BookingItem) => { try { return new Intl.NumberFormat(bcp47, { style: "currency", currency: b.currency || "USD" }).format(b.total_amount); } catch { return `${b.currency} ${b.total_amount.toFixed(2)}`; } };
+  const money = (b: BookingItem) => { if (b.total_amount === null) return ""; try { return new Intl.NumberFormat(bcp47, { style: "currency", currency: b.currency || "USD" }).format(b.total_amount); } catch { return `${b.currency} ${b.total_amount.toFixed(2)}`; } };
 
   const errKey = (code?: string) =>
     code === "forbidden" ? "bkActErrForbidden" : code === "rule" ? "bkActErrRule" : code === "invalid" ? "bkActErrInvalid" : code === "changed" ? "bkActErrChanged" : "bkActErrUnknown";
@@ -163,7 +163,7 @@ export default function BookingsClient() {
     </div>
   );
   const shownRows = visible.slice(0, shown);
-  const groups: { date: string; rows: BookingItem[] }[] = [];
+  const groups: { date: string | null; rows: BookingItem[] }[] = [];
   for (const b of shownRows) {
     const last = groups[groups.length - 1];
     if (last && last.date === b.booking_date) last.rows.push(b); else groups.push({ date: b.booking_date, rows: [b] });
@@ -213,14 +213,14 @@ export default function BookingsClient() {
         ) : (
           <div>
             {groups.map((g) => (
-              <div key={g.date}>
-                <h2 style={{ fontSize: "0.95rem", margin: "1.25rem 0 0.25rem", color: "#333", textTransform: "uppercase", letterSpacing: "0.03em" }}>{fmtDate(g.date)}</h2>
+              <div key={g.date ?? "older"}>
+                <h2 style={{ fontSize: "0.95rem", margin: "1.25rem 0 0.25rem", color: "#333", textTransform: "uppercase", letterSpacing: "0.03em" }}>{g.date === null ? t("bkOlderGroup") : fmtDate(g.date)}</h2>
                 <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
                   {g.rows.map((b) => {
                     const open = openId === b.booking_id;
                     const [tbg, tfg] = TILE[b.reservation_status] ?? ["#eee", "#666"];
                     const [sbg, sfg] = STATUS_TONE[b.reservation_status] ?? ["#eee", "#555"];
-                    const payKey = PAY_KEY[b.payment_status];
+                    const payKey = b.payment_status ? PAY_KEY[b.payment_status] : undefined;
                     return (
                       <li key={b.booking_id} style={{ borderTop: "1px solid #eee" }}>
                         <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : b.booking_id)}
@@ -228,21 +228,21 @@ export default function BookingsClient() {
                           <div style={{ width: 64, height: 64, flexShrink: 0, borderRadius: 14, background: tbg, color: tfg, display: "flex", alignItems: "center", justifyContent: "center" }}><Users size={26} aria-hidden /></div>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>{b.experience_title}</div>
-                            <div style={{ color: "#444", fontSize: "0.92rem" }}>{b.guest_name || "—"} | {t("bkGuests", { count: b.guests })}{b.booking_time ? ` | ${fmtTime(b.booking_time)}` : ""}</div>
+                            <div style={{ color: "#444", fontSize: "0.92rem" }}>{b.guest_name || "—"}{b.guests !== null ? ` | ${t("bkGuests", { count: b.guests })}` : ""}{b.booking_time ? ` | ${fmtTime(b.booking_time)}` : ""}</div>
                             <div style={{ color: "#666", fontSize: "0.82rem" }}>{t("bkReference")} {b.reference ?? b.booking_id.slice(0, 8).toUpperCase()}</div>
                           </div>
                           <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
                             <span style={{ background: sbg, color: sfg, fontWeight: 600, fontSize: "0.82rem", padding: "0.25rem 0.8rem", borderRadius: 99, whiteSpace: "nowrap" }}>{t(STATUS_KEY[b.reservation_status] ?? "bkStatusPending")}</span>
-                            <strong>{money(b)}</strong>
+                            {b.total_amount !== null && <strong>{money(b)}</strong>}
                           </div>
                           <ChevronDown size={18} aria-hidden style={{ transform: open ? "rotate(180deg)" : undefined, flexShrink: 0 }} />
                           <span className="sr-only" style={{ position: "absolute", left: -9999 }}>{open ? t("bkHideDetails") : t("bkShowDetails")}</span>
                         </button>
                         {open && (
                           <dl style={{ margin: "0 0 1rem 80px", display: "grid", gridTemplateColumns: "max-content 1fr", gap: "0.35rem 1rem", fontSize: "0.9rem" }}>
-                            <dt style={{ color: "#777" }}>{t("bkPayment")}</dt><dd style={{ margin: 0 }}>{payKey ? t(payKey) : b.payment_status}</dd>
+                            {b.payment_status !== null && (<><dt style={{ color: "#777" }}>{t("bkPayment")}</dt><dd style={{ margin: 0 }}>{payKey ? t(payKey) : b.payment_status}</dd></>)}
                             <dt style={{ color: "#777" }}>{t("bkAttendance")}</dt><dd style={{ margin: 0 }}>{b.attendance_status === "attended" ? t("bkAttended") : b.attendance_status === "no_show" ? t("bkNoShow") : t("bkUnmarked")}</dd>
-                            <dt style={{ color: "#777" }}>{t("bkBookedOn")}</dt><dd style={{ margin: 0 }}>{fmtDate(b.created_at.slice(0, 10))}</dd>
+                            {b.created_at !== null && (<><dt style={{ color: "#777" }}>{t("bkBookedOn")}</dt><dd style={{ margin: 0 }}>{fmtDate(b.created_at.slice(0, 10))}</dd></>)}
                             {b.guest_details_visible ? (
                               <>
                                 <dt style={{ color: "#777" }}>{t("bkGuestEmail")}</dt><dd style={{ margin: 0, wordBreak: "break-all" }}>{b.guest_email || "—"}</dd>

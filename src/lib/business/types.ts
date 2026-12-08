@@ -111,17 +111,19 @@ export interface BookingItem {
   experience_title: string;
   reservation_status: ReservationStatus;
   attendance_status: "unmarked" | "attended" | "no_show";
-  guests: number;
-  booking_date: string; // YYYY-MM-DD
-  booking_time: string | null; // HH:MM:SS
-  total_amount: number;
-  currency: string;
-  created_at: string;
+  // The fields marked (3m) are null once the experience date is more than 3 months ago (host-access limit, migration 017):
+  // only the guest name and booking reference remain.
+  guests: number | null; // (3m)
+  booking_date: string | null; // YYYY-MM-DD (3m)
+  booking_time: string | null; // HH:MM:SS (3m)
+  total_amount: number | null; // (3m)
+  currency: string | null; // (3m)
+  created_at: string | null; // (3m)
   guest_name: string | null;
   guest_email: string | null; // hidden after the 3-month window
   special_requests: string | null; // hidden after the 3-month window
   guest_details_visible: boolean;
-  payment_status: string;
+  payment_status: string | null; // (3m)
   decline_reason: string | null;
   refund_status: RefundStatus | null;
   refund_amount: number | string | null;
@@ -140,7 +142,7 @@ export interface OverviewData {
   /** null when the role may not see money (no analytics permission) */
   revenue: { total: number; last30_total: number; currency: string; daily: { day: string; amount: number }[] } | null;
   bookings_total: number | null;
-  recent_bookings: { booking_id: string; reference: string | null; guest_name: string | null; experience_title: string; reservation_status: ReservationStatus; booking_date: string; created_at: string }[] | null;
+  recent_bookings: { booking_id: string; reference: string | null; guest_name: string | null; experience_title: string; reservation_status: ReservationStatus; booking_date: string | null; created_at: string | null }[] | null;
   active_experiences: number | null;
   experiences_total: number | null;
   rating: { average: number | null; count: number };

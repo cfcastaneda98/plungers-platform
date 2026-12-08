@@ -9,7 +9,7 @@ export function todayInMountainTime(now: Date = new Date()): string {
 
 /** Upcoming = confirmed or pending reservations whose date is today or later. */
 export const isUpcoming = (b: BookingItem, today: string) =>
-  (b.reservation_status === "approved" || b.reservation_status === "pending") && b.booking_date >= today;
+  (b.reservation_status === "approved" || b.reservation_status === "pending") && b.booking_date !== null && b.booking_date >= today;
 
 export function matchesTab(b: BookingItem, tab: BookingTab, today: string): boolean {
   switch (tab) {
@@ -48,8 +48,8 @@ export const CSV_HEADERS = ["Reference", "Experience", "Guest", "Guest email", "
 /** Only approved, non-sensitive fields. Never ID documents, payment ids or special requests. */
 export function bookingsToCsv(items: BookingItem[]): string {
   const rows = items.map((b) => [
-    b.reference, b.experience_title, b.guest_name, b.guest_details_visible ? b.guest_email : "", b.guests, b.booking_date,
-    (b.booking_time ?? "").slice(0, 5), b.reservation_status, b.payment_status, b.total_amount.toFixed(2), b.currency, b.created_at.slice(0, 10),
+    b.reference, b.experience_title, b.guest_name, b.guest_details_visible ? b.guest_email : "", b.guests ?? "", b.booking_date ?? "",
+    (b.booking_time ?? "").slice(0, 5), b.reservation_status, b.payment_status ?? "", b.total_amount === null ? "" : b.total_amount.toFixed(2), b.currency ?? "", b.created_at ? b.created_at.slice(0, 10) : "",
   ]);
   return "﻿" + [CSV_HEADERS as readonly unknown[], ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
@@ -60,6 +60,7 @@ export function bookingsToCsv(items: BookingItem[]): string {
  */
 export function availableActions(b: BookingItem, today: string, can: (permission: string) => boolean): BookingAction[] {
   const out: BookingAction[] = [];
+  if (b.booking_date === null) return out; // older than 3 months: the host only sees name and reference
   const s = b.reservation_status;
   if (s === "pending" && b.booking_date >= today && can("booking.confirm")) out.push("confirm");
   if (s === "pending" && can("booking.confirm")) out.push("decline");
