@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Search, ChevronRight } from "lucide-react";
 import Reveal from "@/components/ui/Reveal";
 
@@ -12,7 +13,7 @@ const TRUST_BADGES = [
         <polyline points="20 6 9 17 4 12"/>
       </svg>
     ),
-    label: "Handpicked Experiences"
+    label: "badgeHandpicked"
   },
   {
     icon: (
@@ -23,7 +24,7 @@ const TRUST_BADGES = [
         <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
       </svg>
     ),
-    label: "Local Expert Hosts"
+    label: "badgeHosts"
   },
   {
     icon: (
@@ -31,7 +32,7 @@ const TRUST_BADGES = [
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
       </svg>
     ),
-    label: "Verified Reviews"
+    label: "badgeReviews"
   },
   {
     icon: (
@@ -40,7 +41,7 @@ const TRUST_BADGES = [
         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
       </svg>
     ),
-    label: "No Hidden Fees"
+    label: "badgeFees"
   },
 ];
 
@@ -66,6 +67,7 @@ const OVERLAY =
 const LOGO_ART = { x: 157.85, y: 195.58, w: 476.31, h: 220.78, vbW: 792 };
 
 export default function Hero() {
+  const t = useTranslations("home");
   const [search, setSearch] = useState("");
   const [isMobile, setIsMobile] = useState(false);
   const router = useRouter();
@@ -193,7 +195,7 @@ export default function Hero() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/plungers-logo.svg"
-              alt="Plungers — Travel Deeper"
+              alt={t("logoAlt")}
               style={{
                 position: "absolute",
                 width: `${(LOGO_ART.vbW / LOGO_ART.w) * 100}%`,
@@ -219,7 +221,7 @@ export default function Hero() {
               willChange: "transform",
             }}
           >
-            Connect <span style={{ color: "#89e3d5" }}>locally.</span>
+            {t("heroTitleA")} <span style={{ color: "#89e3d5" }}>{t("heroTitleB")}</span>
           </h1>
 
           {/* Subheadline */}
@@ -238,8 +240,7 @@ export default function Hero() {
               willChange: "transform",
             }}
           >
-            Experience local life through the people, traditions, and stories that
-            make each place unique.
+            {t("heroSubtitle")}
           </p>
 
           {/* Search Bar */}
@@ -270,7 +271,8 @@ export default function Hero() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Where are you traveling to?"
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
               style={{
                 flex: 1,
                 padding: isMobile ? "1rem 1rem" : "1.25rem 1rem",
@@ -302,7 +304,7 @@ export default function Hero() {
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#00534d")}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "#006f6b")}
             >
-              Search <ChevronRight size={16} />
+              {t("search")} <ChevronRight size={16} />
             </button>
           </div>
         </div>
@@ -347,7 +349,7 @@ export default function Hero() {
                   textShadow: "0 1px 8px rgba(0,0,0,0.35)",
                   fontFamily: "'Montserrat', sans-serif",
                 }}>
-                  {badge.label}
+                  {t(badge.label)}
                 </span>
               </div>
             ))}

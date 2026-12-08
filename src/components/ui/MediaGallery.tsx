@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl"
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play, X, Maximize2, Share2, Check } from "lucide-react";
 import FavoriteButton from "@/components/ui/FavoriteButton";
@@ -46,6 +47,7 @@ export default function MediaGallery({
   title,
   experienceId,
 }: MediaGalleryProps) {
+  const t = useTranslations("experienceDetail")
   // Build media items array — cover first, then videos, then images
   const mediaItems: MediaItem[] = [
     { type: "image" as const, url: coverImage, thumbnail: coverImage },
@@ -167,11 +169,11 @@ const goPrev = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={handleShare}
-                aria-label="Share this experience"
+                aria-label={t("share")}
                 className="h-8 px-3 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-sm flex items-center gap-1.5 text-white text-xs font-bold transition-all"
               >
                 {linkCopied ? <Check size={13} /> : <Share2 size={13} />}
-                {linkCopied ? "Link copied" : "Share"}
+                {linkCopied ? t("linkCopied") : t("shareShort")}
               </button>
               <FavoriteButton experienceId={experienceId} size="detail" />
             </div>
@@ -194,7 +196,7 @@ const goPrev = () => {
                 >
                   <img
                     src={item.thumbnail}
-                    alt={`Media ${i + 1}`}
+                    alt={t("mediaAlt", { number: i + 1 })}
                     className="w-full h-full object-cover"
                   />
                   {/* Video play overlay */}

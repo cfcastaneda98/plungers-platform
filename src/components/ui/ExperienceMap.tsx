@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl"
 import {
   Map,
   AdvancedMarker,
@@ -105,6 +106,7 @@ export default function ExperienceMap({
   zoom = 3,
   center = { lat: 20, lng: 0 },
 }: ExperienceMapProps) {
+  const t = useTranslations("experiences")
   // Filter only experiences with coordinates
   const mappable = experiences.filter(
     (exp) => exp.latitude !== null && exp.longitude !== null
@@ -116,7 +118,7 @@ export default function ExperienceMap({
         <div className="w-full h-full bg-[#f4fafa] flex flex-col items-center justify-center gap-3">
           <MapPin size={32} className="text-[#006f6b]" />
           <p className="text-[#062626]/40 text-sm font-medium">
-            No location data available yet
+            {t("noLocation")}
           </p>
         </div>
       ) : (

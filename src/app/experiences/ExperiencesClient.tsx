@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useCategoryLabel } from "@/lib/categoryLabel";
 import {
   Search, SlidersHorizontal, MapPin,
   Clock, X, ChevronDown, Map,
 } from "lucide-react";
 import { Experience } from "@/lib/types";
 import dynamic from "next/dynamic";
-import { EXPERIENCE_CATEGORIES, CATEGORY_SLUGS, SECTION_LABEL } from "@/lib/constants";
+import { EXPERIENCE_CATEGORIES, CATEGORY_SLUGS } from "@/lib/constants";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
 import FavoriteButton from "@/components/ui/FavoriteButton";
 import Reveal from "@/components/ui/Reveal";
@@ -20,10 +22,10 @@ const ExperienceMap = dynamic(
 )
 
 const SORT_OPTIONS = [
-  { label: "Most Popular", value: "" },
-  { label: "Top Rated", value: "rating" },
-  { label: "Price: Low to High", value: "price_asc" },
-  { label: "Price: High to Low", value: "price_desc" },
+  { label: "sortPopular", value: "" },
+  { label: "sortRating", value: "rating" },
+  { label: "sortPriceAsc", value: "price_asc" },
+  { label: "sortPriceDesc", value: "price_desc" },
 ];
 
 const CATEGORY_IMAGES: { [key: string]: string } = {
@@ -35,12 +37,12 @@ const CATEGORY_IMAGES: { [key: string]: string } = {
   'default': 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=600&q=80',
 }
 
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`
+function formatDuration(minutes: number, tr: (k: string, v?: Record<string, number>) => string): string {
+  if (minutes < 60) return tr("durationMinutes", { minutes })
   const hours = Math.floor(minutes / 60)
   const remaining = minutes % 60
-  if (remaining === 0) return `${hours} hour${hours > 1 ? 's' : ''}`
-  return `${hours}h ${remaining}min`
+  if (remaining === 0) return tr("durationHours", { hours })
+  return tr("durationHoursMinutes", { hours, minutes: remaining })
 }
 
 function useParallaxBackground() {
@@ -112,6 +114,9 @@ export default function ExperiencesClient({
   cities,
   searchParams,
 }: Props) {
+  const t = useTranslations("experiences")
+  const th = useTranslations("home")
+  const catLabel = useCategoryLabel()
   const router = useRouter()
   const heroBackgroundRef = useParallaxBackground();
   const [search, setSearch] = useState(searchParams.search || "")
@@ -194,7 +199,7 @@ export default function ExperiencesClient({
           letterSpacing: "0.2em",
           marginBottom: "0.75rem",
         }}>
-          Experiences
+          {t("eyebrow")}
         </p>
       </Reveal>
 
@@ -206,7 +211,7 @@ export default function ExperiencesClient({
           fontFamily: "'Montserrat', sans-serif",
           marginBottom: "1.75rem",
         }}>
-          {SECTION_LABEL}
+          {th("searchPlaceholder")}
         </h1>
       </Reveal>
 
@@ -220,7 +225,8 @@ export default function ExperiencesClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search experiences, cities, categories..."
+            placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
             style={{
               flex: 1, padding: "1.1rem 1rem",
               fontSize: "0.875rem", color: "#374151",
@@ -257,7 +263,7 @@ export default function ExperiencesClient({
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#00534d"}
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
           >
-            Search
+            {t("searchButton")}
           </button>
         </div>
         </div>
@@ -291,11 +297,11 @@ export default function ExperiencesClient({
                   fontSize: "0.8rem", fontWeight: 700, backgroundColor: "#006f6b", color: "white",
                   fontFamily: "'Montserrat', sans-serif", whiteSpace: "nowrap",
                 }}>
-                  {CATEGORY_SLUGS[activeCategory] || activeCategory}
+                  {CATEGORY_SLUGS[activeCategory] ? catLabel(CATEGORY_SLUGS[activeCategory]) : activeCategory}
                 </span>
               ) : (
                 <span style={{ fontSize: "0.8rem", color: "rgba(6,38,38,0.4)", fontWeight: 600 }}>
-                  All experiences
+                  {t("allExperiences")}
                 </span>
               )}
             </div>
@@ -325,7 +331,7 @@ export default function ExperiencesClient({
               }}
             >
               <SlidersHorizontal size={14} />
-              Filters
+              {t("filters")}
               {hasActiveFilters && (
                 <span style={{ width: "7px", height: "7px", borderRadius: "50%", backgroundColor: "#006f6b", display: "inline-block" }} />
               )}
@@ -353,7 +359,7 @@ export default function ExperiencesClient({
                 }}
               >
                 <X size={12} />
-                Clear all
+                {t("clearAll")}
               </button>
             )}
           </div>
@@ -365,7 +371,7 @@ export default function ExperiencesClient({
               {/* City */}
               <div>
                 <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                  City
+                  {t("city")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <select
@@ -373,7 +379,7 @@ export default function ExperiencesClient({
                     onChange={(e) => updateParams({ city: e.target.value })}
                     style={{ width: "100%", appearance: "none", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", padding: "0.75rem 1rem", fontSize: "0.85rem", fontWeight: 500, color: "#062626", outline: "none", cursor: "pointer", fontFamily: "'Montserrat', sans-serif" }}
                   >
-                    <option value="">All Cities</option>
+                    <option value="">{t("allCities")}</option>
                     {cities.map((city) => <option key={city} value={city}>{city}</option>)}
                   </select>
                   <ChevronDown size={14} style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", pointerEvents: "none" }} />
@@ -383,7 +389,7 @@ export default function ExperiencesClient({
               {/* Date */}
               <div>
                 <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                  Date
+                  {t("date")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <input
@@ -398,7 +404,7 @@ export default function ExperiencesClient({
               {/* Time */}
               <div>
                 <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                  Time
+                  {t("time")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <input
@@ -413,12 +419,12 @@ export default function ExperiencesClient({
               {/* Price */}
               <div>
                 <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                  Price Range
+                  {t("priceRange")}
                 </label>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <input
                     type="number"
-                    placeholder="Min $"
+                    placeholder={t("minPrice")}
                     value={searchParams.min_price || ""}
                     onChange={(e) => updateParams({ min_price: e.target.value })}
                     style={{ flex: 1, backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", padding: "0.75rem 1rem", fontSize: "0.85rem", color: "#062626", outline: "none", fontFamily: "'Montserrat', sans-serif" }}
@@ -426,7 +432,7 @@ export default function ExperiencesClient({
                   <span style={{ color: "rgba(6,38,38,0.3)", fontWeight: 700 }}>—</span>
                   <input
                     type="number"
-                    placeholder="Max $"
+                    placeholder={t("maxPrice")}
                     value={searchParams.max_price || ""}
                     onChange={(e) => updateParams({ max_price: e.target.value })}
                     style={{ flex: 1, backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", padding: "0.75rem 1rem", fontSize: "0.85rem", color: "#062626", outline: "none", fontFamily: "'Montserrat', sans-serif" }}
@@ -437,7 +443,7 @@ export default function ExperiencesClient({
               {/* Sort */}
               <div>
                 <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                  Sort By
+                  {t("sortBy")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <select
@@ -445,7 +451,7 @@ export default function ExperiencesClient({
                     onChange={(e) => updateParams({ sort: e.target.value })}
                     style={{ width: "100%", appearance: "none", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", padding: "0.75rem 1rem", fontSize: "0.85rem", fontWeight: 500, color: "#062626", outline: "none", cursor: "pointer", fontFamily: "'Montserrat', sans-serif" }}
                   >
-                    {SORT_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                    {SORT_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{t(opt.label)}</option>)}
                   </select>
                   <ChevronDown size={14} style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", pointerEvents: "none" }} />
                 </div>
@@ -462,8 +468,8 @@ export default function ExperiencesClient({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.75rem" }}>
           <p style={{ color: "rgba(6,38,38,0.5)", fontSize: "0.85rem", fontWeight: 600 }}>
             {initialExperiences.length === 0
-              ? "No experiences found"
-              : `${initialExperiences.length} experience${initialExperiences.length !== 1 ? 's' : ''} found`
+              ? t("noneFound")
+              : t("countFound", { count: initialExperiences.length })
             }
           </p>
           <button
@@ -485,7 +491,7 @@ export default function ExperiencesClient({
             }}
           >
             <Map size={14} />
-            {showMap ? "Hide Map" : "Show Map"}
+            {showMap ? t("hideMap") : t("showMap")}
           </button>
         </div>
 
@@ -506,16 +512,16 @@ export default function ExperiencesClient({
           <div style={{ textAlign: "center", padding: "5rem 0" }}>
             <p style={{ fontSize: "4rem", marginBottom: "1rem" }}>🌍</p>
             <h3 style={{ fontSize: "1.5rem", fontWeight: 900, color: "#062626", marginBottom: "0.75rem", fontFamily: "'Montserrat', sans-serif" }}>
-              No experiences found
+              {t("noneFound")}
             </h3>
             <p style={{ color: "rgba(6,38,38,0.5)", fontWeight: 500, marginBottom: "1.5rem", fontSize: "0.9rem" }}>
-              Try adjusting your filters or search terms
+              {t("noneHint")}
             </p>
             <button
               onClick={clearFilters}
               style={{ backgroundColor: "#006f6b", color: "white", fontWeight: 700, padding: "0.875rem 2rem", borderRadius: "9999px", border: "none", cursor: "pointer", fontFamily: "'Montserrat', sans-serif", fontSize: "0.875rem" }}
             >
-              Clear Filters
+              {t("clearFilters")}
             </button>
           </div>
         )}
@@ -568,12 +574,12 @@ export default function ExperiencesClient({
                   />
                   <div style={{ position: "absolute", top: "10px", left: "10px", display: "flex", flexDirection: "column", gap: "4px", maxWidth: "80%" }}>
                   <div style={{ backgroundColor: "rgba(6,38,38,0.85)", backdropFilter: "blur(4px)", color: "#89e3d5", fontSize: "0.68rem", fontWeight: 700, padding: "4px 10px", borderRadius: "9999px", fontFamily: "'Montserrat', sans-serif", display: "inline-block" }}>
-                    {exp.primary_category || exp.category}
+                    {catLabel(exp.primary_category || exp.category)}
                   </div>
                 </div>
                   {exp.is_featured && (
                     <div style={{ position: "absolute", top: "48px", right: "10px", backgroundColor: "#9d691d", color: "white", fontSize: "0.68rem", fontWeight: 700, padding: "4px 10px", borderRadius: "9999px", fontFamily: "'Montserrat', sans-serif" }}>
-                      Featured
+                      {t("featured")}
                     </div>
                   )}
                   <div style={{ position: "absolute", top: "10px", right: "10px" }}>
@@ -590,7 +596,7 @@ export default function ExperiencesClient({
                     </span>
                     <span style={{ display: "flex", alignItems: "center", gap: "3px", color: "#8a9e9e", fontSize: "0.7rem", fontWeight: 500 }}>
                       <Clock size={10} />
-                      {formatDuration(exp.duration_minutes)}
+                      {formatDuration(exp.duration_minutes, th)}
                     </span>
                   </div>
 
@@ -619,7 +625,7 @@ export default function ExperiencesClient({
                       </span>
                     </div>
                     <div style={{ display: "flex", alignItems: "baseline", gap: "3px" }}>
-                      <span style={{ fontSize: "0.72rem", color: "#8a9e9e", fontWeight: 500 }}>from</span>
+                      <span style={{ fontSize: "0.72rem", color: "#8a9e9e", fontWeight: 500 }}>{th("from")}</span>
                       <span style={{ fontSize: "1.25rem", fontWeight: 900, color: "#062626", fontFamily: "'Montserrat', sans-serif", lineHeight: 1 }}>
                         ${exp.price}
                       </span>

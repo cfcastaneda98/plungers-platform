@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Mail, Lock, Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import AuthLayout from "@/components/layout/AuthLayout";
 
 export default function LoginClient() {
+  const t = useTranslations("auth");
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/";
@@ -22,7 +24,7 @@ export default function LoginClient() {
 
   async function handleEmailLogin() {
     if (!email.trim() || !password.trim()) {
-      setError("Please enter your email and password");
+      setError(t("errMissing"));
       return;
     }
     setLoading(true);
@@ -33,13 +35,13 @@ export default function LoginClient() {
         password,
       });
       if (authError) {
-        setError("Invalid email or password. Please try again.");
+        setError(t("errInvalid"));
         return;
       }
       router.push(redirectTo);
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setLoading(false);
     }
@@ -55,9 +57,9 @@ export default function LoginClient() {
           redirectTo: `${window.location.origin}/auth/callback`,
         },
       });
-      if (authError) setError("Google sign in failed. Please try again.");
+      if (authError) setError(t("errProvider", { provider: "Google" }));
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setGoogleLoading(false);
     }
@@ -73,9 +75,9 @@ export default function LoginClient() {
           redirectTo: `${window.location.origin}/auth/callback`,
         },
       });
-      if (authError) setError("Facebook sign in failed. Please try again.");
+      if (authError) setError(t("errProvider", { provider: "Facebook" }));
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setFacebookLoading(false);
     }
@@ -92,9 +94,9 @@ export default function LoginClient() {
           scopes: "email",
         },
       });
-      if (authError) setError("Microsoft sign in failed. Please try again.");
+      if (authError) setError(t("errProvider", { provider: "Microsoft" }));
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setMicrosoftLoading(false);
     }
@@ -106,10 +108,10 @@ export default function LoginClient() {
 
   return (
     <AuthLayout
-      eyebrow="Welcome Back"
-      headline="Pick up right where you left off."
-      subtext="Sign in to manage your bookings, revisit your saved experiences, and keep exploring local culture."
-      bullets={["Your saved experiences, synced", "Fast, secure checkout", "24/7 support"]}
+      eyebrow={t("loginEyebrow")}
+      headline={t("loginHeadline")}
+      subtext={t("loginSubtext")}
+      bullets={[t("loginBullet1"), t("loginBullet2"), t("loginBullet3")]}
       imageUrl="https://images.unsplash.com/photo-1523906834658-6e24ef2386f9?w=1200&q=80"
     >
 
@@ -133,14 +135,14 @@ export default function LoginClient() {
             marginBottom: "0.5rem",
             fontFamily: "'Montserrat', sans-serif",
           }}>
-            Welcome Back
+            {t("loginEyebrow")}
           </h1>
           <p style={{
             color: "rgba(6,38,38,0.5)",
             fontSize: "0.875rem",
             fontWeight: 500,
           }}>
-            Sign in to continue your journey
+            {t("loginLead")}
           </p>
         </div>
 
@@ -172,7 +174,7 @@ export default function LoginClient() {
                 <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 001.83 5.4L4.5 7.49a4.77 4.77 0 014.48-3.31z"/>
               </svg>
             )}
-            Continue with Google
+            {t("continueGoogle")}
           </button>
 
           {/* Facebook */}
@@ -197,7 +199,7 @@ export default function LoginClient() {
                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
               </svg>
             )}
-            Continue with Facebook
+            {t("continueFacebook")}
           </button>
 
           {/* Microsoft */}
@@ -225,14 +227,14 @@ export default function LoginClient() {
                 <rect x="13" y="13" width="10" height="10" fill="#FFB900"/>
               </svg>
             )}
-            Continue with Microsoft
+            {t("continueMicrosoft")}
           </button>
         </div>
 
         {/* Divider */}
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.75rem" }}>
           <div style={{ flex: 1, height: "1px", backgroundColor: "#e0eeee" }} />
-          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgba(6,38,38,0.3)", textTransform: "uppercase", letterSpacing: "0.1em" }}>or</span>
+          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgba(6,38,38,0.3)", textTransform: "uppercase", letterSpacing: "0.1em" }}>{t("or")}</span>
           <div style={{ flex: 1, height: "1px", backgroundColor: "#e0eeee" }} />
         </div>
 
@@ -250,7 +252,7 @@ export default function LoginClient() {
               letterSpacing: "0.12em",
               marginBottom: "0.5rem",
             }}>
-              Email Address
+              {t("email")}
             </label>
             <div style={{ position: "relative" }}>
               <Mail size={15} style={{
@@ -263,7 +265,7 @@ export default function LoginClient() {
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(""); }}
                 onKeyDown={handleKeyDown}
-                placeholder="you@email.com"
+                placeholder={t("emailPlaceholder")}
                 style={{
                   width: "100%",
                   paddingLeft: "2.5rem",
@@ -295,7 +297,7 @@ export default function LoginClient() {
                 textTransform: "uppercase",
                 letterSpacing: "0.12em",
               }}>
-                Password
+                {t("password")}
               </label>
               <Link href="/auth/forgot-password" style={{
                 fontSize: "0.75rem",
@@ -303,7 +305,7 @@ export default function LoginClient() {
                 color: "#006f6b",
                 textDecoration: "none",
               }}>
-                Forgot Password?
+                {t("forgot")}
               </Link>
             </div>
             <div style={{ position: "relative" }}>
@@ -339,6 +341,7 @@ export default function LoginClient() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                 style={{
                   position: "absolute", right: "14px",
                   top: "50%", transform: "translateY(-50%)",
@@ -393,10 +396,10 @@ export default function LoginClient() {
             {loading ? (
               <>
                 <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
-                Signing in...
+                {t("signingIn")}
               </>
             ) : (
-              "Sign In"
+              t("signIn")
             )}
           </button>
         </div>
@@ -409,13 +412,13 @@ export default function LoginClient() {
           marginTop: "1.5rem",
           fontWeight: 500,
         }}>
-          Don&apos;t have an account?{" "}
+          {t("noAccount")}{" "}
           <Link href="/auth/register" style={{
             color: "#006f6b",
             fontWeight: 700,
             textDecoration: "none",
           }}>
-            Create one free
+            {t("createFree")}
           </Link>
         </p>
       </div>

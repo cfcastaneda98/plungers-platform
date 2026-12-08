@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl"
+import { useCategoryLabel } from "@/lib/categoryLabel"
 import { useRef, useState } from "react";
 import { isCategoryEnabled } from "@/lib/constants";
 import {
@@ -69,6 +71,8 @@ const ITEM_GAP = 16
 const STEP = ITEM_WIDTH + ITEM_GAP
 
 export default function CategoryCarousel({ activeCategory = "", onSelect }: CategoryCarouselProps) {
+  const t = useTranslations("home")
+  const catLabel = useCategoryLabel()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -89,7 +93,7 @@ export default function CategoryCarousel({ activeCategory = "", onSelect }: Cate
         {/* Left arrow */}
         <button
           onClick={() => scrollByAmount(-STEP * 3)}
-          aria-label="Scroll categories left"
+          aria-label={t("scrollLeft")}
           style={{
             flexShrink: 0, width: "44px", height: "44px", borderRadius: "50%",
             border: "1.5px solid #e8eeee", backgroundColor: "white",
@@ -168,7 +172,7 @@ export default function CategoryCarousel({ activeCategory = "", onSelect }: Cate
                   fontSize: "0.95rem", fontWeight: 700, textAlign: "center",
                   color: isActive ? "#062626" : "#1c2e2e", lineHeight: 1.3,
                 }}>
-                  {cat.label}
+                  {catLabel(cat.label)}
                 </span>
               </button>
             )
@@ -178,7 +182,7 @@ export default function CategoryCarousel({ activeCategory = "", onSelect }: Cate
         {/* Right arrow */}
         <button
           onClick={() => scrollByAmount(STEP * 3)}
-          aria-label="Scroll categories right"
+          aria-label={t("scrollRight")}
           style={{
             flexShrink: 0, width: "44px", height: "44px", borderRadius: "50%",
             border: "1.5px solid #e8eeee", backgroundColor: "white",

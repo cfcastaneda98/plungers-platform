@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useCategoryLabel } from "@/lib/categoryLabel";
 import {
   Building2, Mail, Phone, Globe,
   MapPin, Tag, FileText, Check,
@@ -12,26 +14,27 @@ import { supabase } from "@/lib/supabase";
 import { ACTIVE_EXPERIENCE_CATEGORIES } from "@/lib/constants";
 import PageHeaderBanner from "@/components/layout/PageHeaderBanner";
 
+// The English name is what gets saved; the translation key is only for display.
 const COUNTRIES = [
-  "United States", "Mexico", "Colombia", "Spain",
-  "Thailand", "Croatia", "Brazil", "Argentina",
-  "Peru", "Costa Rica", "Portugal", "Italy",
-  "France", "Japan", "Indonesia", "Other",
+  { value: "United States", key: "countryUS" }, { value: "Mexico", key: "countryMX" }, { value: "Colombia", key: "countryCO" }, { value: "Spain", key: "countryES" },
+  { value: "Thailand", key: "countryTH" }, { value: "Croatia", key: "countryHR" }, { value: "Brazil", key: "countryBR" }, { value: "Argentina", key: "countryAR" },
+  { value: "Peru", key: "countryPE" }, { value: "Costa Rica", key: "countryCR" }, { value: "Portugal", key: "countryPT" }, { value: "Italy", key: "countryIT" },
+  { value: "France", key: "countryFR" }, { value: "Japan", key: "countryJP" }, { value: "Indonesia", key: "countryID" }, { value: "Other", key: "countryOther" },
 ];
 
 const TRUST_BADGES = [
-  { icon: Lock, title: "Secure & Private", desc: "Your data is protected and never shared" },
-  { icon: Zap, title: "Quick Review", desc: "Applications reviewed within 3-5 business days" },
-  { icon: PiggyBank, title: "Keep More Earnings", desc: "Competitive commission rates for all hosts" },
+  { icon: Lock, title: "trust1Title", desc: "trust1Desc" },
+  { icon: Zap, title: "trust2Title", desc: "trust2Desc" },
+  { icon: PiggyBank, title: "trust3Title", desc: "trust3Desc" },
 ];
 
 type FormStep = 1 | 2 | 3
 
 const MAX_CATEGORIES = 3
 const CATEGORY_SLOTS = [
-  { label: "Primary Category", required: true, hint: "The category that best describes your experience" },
-  { label: "Second Category", required: false, hint: "Optional" },
-  { label: "Third Category", required: false, hint: "Optional" },
+  { label: "slotPrimary", required: true },
+  { label: "slotSecond", required: false },
+  { label: "slotThird", required: false },
 ]
 
 interface FormData {
@@ -53,9 +56,9 @@ const INITIAL_FORM: FormData = {
 }
 
 const STEPS = [
-  { num: 1, label: "Business Info" },
-  { num: 2, label: "Contact" },
-  { num: 3, label: "Location" },
+  { num: 1, label: "stepBusiness" },
+  { num: 2, label: "stepContact" },
+  { num: 3, label: "stepLocation" },
 ]
 
 const inputStyle = {
@@ -94,6 +97,8 @@ const iconStyle = {
 }
 
 export default function ApplyClient() {
+  const t = useTranslations("apply")
+  const catLabel = useCategoryLabel()
   const router = useRouter()
   const [step, setStep] = useState<FormStep>(1)
   const [form, setForm] = useState<FormData>(INITIAL_FORM)
@@ -125,17 +130,17 @@ export default function ApplyClient() {
   function validateStep(): boolean {
     switch (step) {
       case 1:
-        if (!form.business_name.trim()) { setError("Business name is required"); return false }
-        if (form.categories.length === 0) { setError("Please select at least one category"); return false }
-        if (!form.description.trim() || form.description.length < 50) { setError("Please provide a description of at least 50 characters"); return false }
+        if (!form.business_name.trim()) { setError(t("errBusiness")); return false }
+        if (form.categories.length === 0) { setError(t("errCategory")); return false }
+        if (!form.description.trim() || form.description.length < 50) { setError(t("errDescription")); return false }
         return true
       case 2:
-        if (!form.email.trim() || !form.email.includes('@')) { setError("Please enter a valid email address"); return false }
-        if (!form.phone.trim()) { setError("Phone number is required"); return false }
+        if (!form.email.trim() || !form.email.includes('@')) { setError(t("errEmail")); return false }
+        if (!form.phone.trim()) { setError(t("errPhone")); return false }
         return true
       case 3:
-        if (!form.city.trim()) { setError("City is required"); return false }
-        if (!form.country) { setError("Please select a country"); return false }
+        if (!form.city.trim()) { setError(t("errCity")); return false }
+        if (!form.country) { setError(t("errCountry")); return false }
         return true
       default: return true
     }
@@ -169,7 +174,7 @@ export default function ApplyClient() {
       setSubmitted(true)
     } catch (err) {
       console.error('Application submit failed:', err)
-      setError("We couldn't submit your application. Please try again in a moment.")
+      setError(t("errSubmit"))
     } finally {
       setLoading(false)
     }
@@ -212,7 +217,7 @@ export default function ApplyClient() {
           fontFamily: "'Montserrat', sans-serif",
           lineHeight: 1.2,
         }}>
-          Application Submitted!
+          {t("submittedTitle")}
         </h1>
 
         {/* Description */}
@@ -225,9 +230,7 @@ export default function ApplyClient() {
           maxWidth: "360px",
           margin: "0 auto 2.5rem",
         }}>
-          Thank you for applying to host on Plungers. Our team
-          will review your application and get back to you within
-          3-5 business days.
+          {t("submittedBody")}
         </p>
 
         {/* What happens next */}
@@ -248,15 +251,10 @@ export default function ApplyClient() {
             fontFamily: "'Montserrat', sans-serif",
             textAlign: "center",
           }}>
-            What happens next?
+            {t("whatNext")}
           </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {[
-              "Our team reviews your application",
-              "We may reach out for additional information",
-              "You'll receive an email with our decision",
-              "Once approved, set up your Stripe account to receive payouts",
-            ].map((item, i) => (
+            {["next1", "next2", "next3", "next4"].map((item, i) => (
               <div key={i} style={{
                 display: "flex",
                 alignItems: "center",
@@ -284,7 +282,7 @@ export default function ApplyClient() {
                   color: "rgba(6,38,38,0.7)",
                   lineHeight: 1.5,
                 }}>
-                  {item}
+                  {t(item)}
                 </p>
               </div>
             ))}
@@ -311,7 +309,7 @@ export default function ApplyClient() {
           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
         >
-          Back to Home
+          {t("backHome")}
         </Link>
 
       </div>
@@ -329,13 +327,13 @@ export default function ApplyClient() {
       >
         <div style={{ maxWidth: "900px", margin: "0 auto" }}>
           <p style={{ color: "#89e3d5", fontWeight: 700, fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: "0.75rem" }}>
-            Become a Host
+            {t("eyebrow")}
           </p>
           <h1 style={{ fontSize: "clamp(1.8rem, 3vw, 2.5rem)", fontWeight: 900, color: "white", fontFamily: "'Montserrat', sans-serif", marginBottom: "1rem" }}>
-            List Your Experience
+            {t("title")}
           </h1>
           <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.875rem" }}>
-            Share your culture with travelers &nbsp;•&nbsp; Applications reviewed within 3-5 business days
+            {t("subtitle")}
           </p>
         </div>
       </PageHeaderBanner>
@@ -362,7 +360,7 @@ export default function ApplyClient() {
                   )}
                 </div>
                 <span style={{ fontSize: "0.7rem", fontWeight: 600, color: step === s.num ? "#062626" : "#9ca3af", whiteSpace: "nowrap" }}>
-                  {s.label}
+                  {t(s.label)}
                 </span>
               </div>
               {i < STEPS.length - 1 && (
@@ -383,20 +381,20 @@ export default function ApplyClient() {
           {step === 1 && (
             <div style={{ padding: "2.5rem" }}>
               <h2 style={{ fontSize: "1.5rem", fontWeight: 900, color: "#062626", marginBottom: "2rem", textAlign: "center", fontFamily: "'Montserrat', sans-serif" }}>
-                Tell us about your business
+                {t("secBusiness")}
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
                 {/* Business Name */}
                 <div>
-                  <label style={labelStyle}>Business Name *</label>
+                  <label style={labelStyle}>{t("businessName")}</label>
                   <div style={{ position: "relative" }}>
                     <Building2 size={15} style={iconStyle} />
                     <input
                       type="text"
                       value={form.business_name}
                       onChange={(e) => updateForm('business_name', e.target.value)}
-                      placeholder="Your business or experience name"
+                      placeholder={t("businessNamePlaceholder")}
                       style={inputStyle}
                       onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                       onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
@@ -406,9 +404,9 @@ export default function ApplyClient() {
 
                 {/* Categories (ranked, 1-3) */}
                 <div>
-                  <label style={labelStyle}>Experience Categories *</label>
+                  <label style={labelStyle}>{t("categories")}</label>
                   <p style={{ fontSize: "0.78rem", color: "rgba(6,38,38,0.55)", fontWeight: 500, lineHeight: 1.5, marginBottom: "0.85rem" }}>
-                    Choose up to {MAX_CATEGORIES}, in order of importance. Your first pick is your primary category.
+                    {t("categoriesHint", { max: MAX_CATEGORIES })}
                   </p>
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                     {CATEGORY_SLOTS.map((slot, i) => {
@@ -433,16 +431,16 @@ export default function ApplyClient() {
                               value={value}
                               disabled={locked}
                               onChange={(e) => setCategoryAt(i, e.target.value)}
-                              aria-label={slot.label}
+                              aria-label={t(slot.label)}
                               style={{ ...inputStyle, appearance: "none", cursor: locked ? "not-allowed" : "pointer" }}
                               onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                               onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
                             >
                               <option value="">
-                                {slot.required ? "Select your primary category" : `${slot.label} (optional)`}
+                                {slot.required ? t("selectPrimary") : `${t(slot.label)} (${t("optional")})`}
                               </option>
                               {ACTIVE_EXPERIENCE_CATEGORIES.filter((cat) => !taken.includes(cat)).map((cat) => (
-                                <option key={cat} value={cat}>{cat}</option>
+                                <option key={cat} value={cat}>{catLabel(cat)}</option>
                               ))}
                             </select>
                           </div>
@@ -454,13 +452,13 @@ export default function ApplyClient() {
 
                 {/* Description */}
                 <div>
-                  <label style={labelStyle}>Describe Your Experience *</label>
+                  <label style={labelStyle}>{t("describe")}</label>
                   <div style={{ position: "relative" }}>
                     <FileText size={15} style={{ ...iconStyle, top: "16px", transform: "none" }} />
                     <textarea
                       value={form.description}
                       onChange={(e) => updateForm('description', e.target.value)}
-                      placeholder="Tell us about the experience you want to offer. What will guests do? What makes it unique? (min. 50 characters)"
+                      placeholder={t("describePlaceholder")}
                       rows={5}
                       style={{ ...inputStyle, paddingTop: "0.875rem", resize: "none" as const }}
                       onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
@@ -479,12 +477,12 @@ export default function ApplyClient() {
           {step === 2 && (
             <div style={{ padding: "2.5rem" }}>
               <h2 style={{ fontSize: "1.5rem", fontWeight: 900, color: "#062626", marginBottom: "2rem", textAlign: "center", fontFamily: "'Montserrat', sans-serif" }}>
-                Contact information
+                {t("secContact")}
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
                 <div>
-                  <label style={labelStyle}>Business Email *</label>
+                  <label style={labelStyle}>{t("businessEmail")}</label>
                   <div style={{ position: "relative" }}>
                     <Mail size={15} style={iconStyle} />
                     <input type="email" value={form.email} onChange={(e) => updateForm('email', e.target.value)} placeholder="your@email.com" style={inputStyle}
@@ -494,7 +492,7 @@ export default function ApplyClient() {
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Phone Number *</label>
+                  <label style={labelStyle}>{t("phone")}</label>
                   <div style={{ position: "relative" }}>
                     <Phone size={15} style={iconStyle} />
                     <input type="tel" value={form.phone} onChange={(e) => updateForm('phone', e.target.value)} placeholder="+1 (555) 000-0000" style={inputStyle}
@@ -504,7 +502,7 @@ export default function ApplyClient() {
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Website <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>(optional)</span></label>
+                  <label style={labelStyle}>{t("website")} <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>({t("optional")})</span></label>
                   <div style={{ position: "relative" }}>
                     <Globe size={15} style={iconStyle} />
                     <input type="url" value={form.website} onChange={(e) => updateForm('website', e.target.value)} placeholder="https://yourwebsite.com" style={inputStyle}
@@ -520,38 +518,38 @@ export default function ApplyClient() {
           {step === 3 && (
             <div style={{ padding: "2.5rem" }}>
               <h2 style={{ fontSize: "1.5rem", fontWeight: 900, color: "#062626", marginBottom: "2rem", textAlign: "center", fontFamily: "'Montserrat', sans-serif" }}>
-                Where are you located?
+                {t("secLocation")}
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
                 <div>
-                  <label style={labelStyle}>Country *</label>
+                  <label style={labelStyle}>{t("country")}</label>
                   <div style={{ position: "relative" }}>
                     <Globe size={15} style={iconStyle} />
                     <select value={form.country} onChange={(e) => updateForm('country', e.target.value)} style={{ ...inputStyle, appearance: "none", cursor: "pointer" }}
                       onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                       onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"}>
-                      <option value="">Select a country</option>
-                      {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      <option value="">{t("selectCountry")}</option>
+                      {COUNTRIES.map((c) => <option key={c.value} value={c.value}>{t(c.key)}</option>)}
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label style={labelStyle}>City *</label>
+                  <label style={labelStyle}>{t("city")}</label>
                   <div style={{ position: "relative" }}>
                     <MapPin size={15} style={iconStyle} />
-                    <input type="text" value={form.city} onChange={(e) => updateForm('city', e.target.value)} placeholder="Your city" style={inputStyle}
+                    <input type="text" value={form.city} onChange={(e) => updateForm('city', e.target.value)} placeholder={t("cityPlaceholder")} style={inputStyle}
                       onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                       onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"} />
                   </div>
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Address <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>(optional)</span></label>
+                  <label style={labelStyle}>{t("address")} <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>({t("optional")})</span></label>
                   <div style={{ position: "relative" }}>
                     <MapPin size={15} style={{ ...iconStyle, top: "16px", transform: "none" }} />
-                    <textarea value={form.address} onChange={(e) => updateForm('address', e.target.value)} placeholder="Street address or general area" rows={3} style={{ ...inputStyle, paddingTop: "0.875rem", resize: "none" as const }}
+                    <textarea value={form.address} onChange={(e) => updateForm('address', e.target.value)} placeholder={t("addressPlaceholder")} rows={3} style={{ ...inputStyle, paddingTop: "0.875rem", resize: "none" as const }}
                       onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                       onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"} />
                   </div>
@@ -560,13 +558,13 @@ export default function ApplyClient() {
                 {/* Summary */}
                 <div style={{ backgroundColor: "#f4f7f7", borderRadius: "12px", border: "1.5px solid #e0eeee", padding: "1.25rem" }}>
                   <h4 style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#062626", marginBottom: "1rem" }}>
-                    Application Summary
+                    {t("summary")}
                   </h4>
                   {[
-                    { label: "Business", value: form.business_name },
-                    { label: form.categories.length > 1 ? "Categories" : "Category", value: form.categories.map((c, i) => `${i + 1}. ${c}`).join("  ·  ") },
-                    { label: "Email", value: form.email },
-                    { label: "Phone", value: form.phone },
+                    { label: t("sumBusiness"), value: form.business_name },
+                    { label: form.categories.length > 1 ? t("sumCategories") : t("sumCategory"), value: form.categories.map((c, i) => `${i + 1}. ${catLabel(c)}`).join("  ·  ") },
+                    { label: t("sumEmail"), value: form.email },
+                    { label: t("sumPhone"), value: form.phone },
                   ].map((item) => (
                     <div key={item.label} style={{ display: "flex", justifyContent: "space-between", gap: "1rem", marginBottom: "0.5rem" }}>
                       <span style={{ fontSize: "0.8rem", color: "rgba(6,38,38,0.5)", fontWeight: 500 }}>{item.label}</span>
@@ -594,11 +592,11 @@ export default function ApplyClient() {
                 onMouseEnter={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                 onMouseLeave={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
               >
-                ← Back
+                {t("back")}
               </button>
             ) : (
               <Link href="/" style={{ background: "none", border: "none", fontSize: "0.875rem", fontWeight: 600, color: "rgba(6,38,38,0.5)", cursor: "pointer", fontFamily: "'Montserrat', sans-serif", textDecoration: "none" }}>
-                Cancel
+                {t("cancel")}
               </Link>
             )}
 
@@ -609,7 +607,7 @@ export default function ApplyClient() {
                 onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
               >
-                Continue <ArrowRight size={16} />
+                {t("continue")} <ArrowRight size={16} />
               </button>
             ) : (
               <button
@@ -619,7 +617,7 @@ export default function ApplyClient() {
                 onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
               >
-                {loading ? <><Loader2 size={16} /> Submitting...</> : <>Submit Application <Check size={16} /></>}
+                {loading ? <><Loader2 size={16} /> {t("submitting")}</> : <>{t("submit")} <Check size={16} /></>}
               </button>
             )}
           </div>
@@ -638,10 +636,10 @@ export default function ApplyClient() {
                   <Icon size={22} color="white" />
                 </div>
                 <h4 style={{ fontSize: "0.9rem", fontWeight: 800, color: "#062626", marginBottom: "0.4rem", fontFamily: "'Montserrat', sans-serif" }}>
-                  {badge.title}
+                  {t(badge.title)}
                 </h4>
                 <p style={{ fontSize: "0.78rem", color: "rgba(6,38,38,0.5)", fontWeight: 500, lineHeight: 1.5 }}>
-                  {badge.desc}
+                  {t(badge.desc)}
                 </p>
               </div>
             );

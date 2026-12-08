@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl"
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Star, User, Loader2, ChevronDown } from "lucide-react";
@@ -65,6 +66,8 @@ export default function ReviewsSection({
   averageRating,
   totalReviews,
 }: ReviewsSectionProps) {
+  const t = useTranslations("reviews")
+  const locale = useLocale()
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [showAll, setShowAll] = useState(false)
@@ -119,7 +122,7 @@ export default function ReviewsSection({
     return (
       <div style={{ marginBottom: "1.75rem" }}>
         <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "1.25rem", fontFamily: font }}>
-          Reviews
+          {t("title")}
         </h2>
         <div style={{
           padding: "2rem", backgroundColor: "white",
@@ -128,10 +131,10 @@ export default function ReviewsSection({
         }}>
           <Star size={28} color="#e0eeee" fill="#e0eeee" style={{ margin: "0 auto 0.75rem" }} />
           <p style={{ fontSize: "0.9rem", fontWeight: 700, color: "#062626", marginBottom: "4px", fontFamily: font }}>
-            No reviews yet
+            {t("none")}
           </p>
           <p style={{ fontSize: "0.8rem", color: "rgba(6,38,38,0.45)", fontWeight: 500 }}>
-            Be the first to review this experience after booking
+            {t("beFirst")}
           </p>
         </div>
       </div>
@@ -141,7 +144,7 @@ export default function ReviewsSection({
   return (
     <div style={{ marginBottom: "1.75rem" }}>
       <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "1.25rem", fontFamily: font }}>
-        Reviews
+        {t("title")}
       </h2>
 
       {/* Rating Summary */}
@@ -165,7 +168,7 @@ export default function ReviewsSection({
           </div>
           <StarRating rating={Math.round(averageRating)} size={16} />
           <p style={{ fontSize: "0.72rem", color: "rgba(6,38,38,0.4)", fontWeight: 500, marginTop: "6px" }}>
-            {totalReviews} review{totalReviews !== 1 ? 's' : ''}
+            {t("count", { count: totalReviews })}
           </p>
         </div>
 
@@ -208,10 +211,10 @@ export default function ReviewsSection({
                 </div>
                 <div>
                   <p style={{ fontWeight: 700, color: "#062626", fontSize: "0.875rem", fontFamily: font, marginBottom: "2px" }}>
-                    {review.profiles?.full_name || "Plungers Traveler"}
+                    {review.profiles?.full_name || t("anonymous")}
                   </p>
                   <p style={{ fontSize: "0.7rem", color: "rgba(6,38,38,0.4)", fontWeight: 500 }}>
-                    {new Date(review.created_at).toLocaleDateString('en-US', {
+                    {new Date(review.created_at).toLocaleDateString(locale === 'es-mx' ? 'es-MX' : 'en-US', {
                       month: 'long', year: 'numeric'
                     })}
                   </p>
@@ -247,7 +250,7 @@ export default function ReviewsSection({
                 </svg>
               </div>
               <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "#006f6b" }}>
-                Verified Experience
+                {t("verified")}
               </span>
             </div>
           </div>
@@ -269,7 +272,7 @@ export default function ReviewsSection({
           onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#006f6b"; e.currentTarget.style.color = "#006f6b"; }}
           onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#e0eeee"; e.currentTarget.style.color = "#062626"; }}
         >
-          {showAll ? "Show less" : `Show all ${reviews.length} reviews`}
+          {showAll ? t("showLess") : t("showAll", { count: reviews.length })}
           <ChevronDown size={16} style={{ transform: showAll ? "rotate(180deg)" : "rotate(0)", transition: "transform 0.2s" }} />
         </button>
       )}

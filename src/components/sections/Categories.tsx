@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
 import Reveal from "@/components/ui/Reveal";
 
 export default function Categories() {
   const router = useRouter();
+  const t = useTranslations("home");
 
   return (
     <section style={{ padding: "5rem 0", backgroundColor: "white" }}>
@@ -22,7 +24,7 @@ export default function Categories() {
               fontFamily: "'Montserrat', sans-serif",
               lineHeight: 1.2,
             }}>
-              Explore By Type
+              {t("exploreByType")}
             </h2>
           </div>
         </Reveal>
@@ -60,7 +62,7 @@ export default function Categories() {
               e.currentTarget.style.color = "#062626";
             }}
           >
-            View All →
+            {t("viewAll")}
           </Link>
         </div>
 

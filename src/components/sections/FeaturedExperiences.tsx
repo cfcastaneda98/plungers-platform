@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { MapPin, Clock, Users } from "lucide-react";
 import { Experience } from "@/lib/types";
 import FavoriteButton from "@/components/ui/FavoriteButton";
 import Reveal from "@/components/ui/Reveal";
+import { useCategoryLabel } from "@/lib/categoryLabel";
 
 const CATEGORY_IMAGES: { [key: string]: string } = {
   'Food & Drink': 'https://images.unsplash.com/photo-1507048331197-7d4ac70811cf?w=600&q=80',
@@ -15,15 +17,17 @@ const CATEGORY_IMAGES: { [key: string]: string } = {
   'default': 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=600&q=80',
 }
 
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`
+function formatDuration(minutes: number, tr: (k: string, v?: Record<string, number>) => string): string {
+  if (minutes < 60) return tr("durationMinutes", { minutes })
   const hours = Math.floor(minutes / 60)
   const remaining = minutes % 60
-  if (remaining === 0) return `${hours} Hours`
-  return `${hours}h ${remaining}min`
+  if (remaining === 0) return tr("durationHours", { hours })
+  return tr("durationHoursMinutes", { hours, minutes: remaining })
 }
 
 function ExperienceCard({ exp }: { exp: Experience }) {
+  const t = useTranslations("home")
+  const catLabel = useCategoryLabel()
   return (
     <Link
       href={`/experiences/${exp.id}`}
@@ -83,7 +87,7 @@ function ExperienceCard({ exp }: { exp: Experience }) {
             fontFamily: "'Montserrat', sans-serif",
             letterSpacing: "0.02em",
           }}>
-            {exp.category}
+            {catLabel(exp.category)}
           </div>
           {/* Favorite button */}
           <div style={{ position: "absolute", top: "12px", right: "12px" }}>
@@ -107,11 +111,11 @@ function ExperienceCard({ exp }: { exp: Experience }) {
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "#6b8080", fontSize: "0.72rem", fontWeight: 500 }}>
               <Clock size={11} />
-              {formatDuration(exp.duration_minutes)}
+              {formatDuration(exp.duration_minutes, t)}
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "#6b8080", fontSize: "0.72rem", fontWeight: 500 }}>
               <Users size={11} />
-              Max {exp.max_guests}
+              {t("maxGuests", { count: exp.max_guests })}
             </span>
           </div>
 
@@ -160,7 +164,7 @@ function ExperienceCard({ exp }: { exp: Experience }) {
 
             {/* Price */}
             <div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
-              <span style={{ fontSize: "0.75rem", color: "#8a9e9e", fontWeight: 500 }}>from</span>
+              <span style={{ fontSize: "0.75rem", color: "#8a9e9e", fontWeight: 500 }}>{t("from")}</span>
               <span style={{
                 fontSize: "1.5rem",
                 fontWeight: 900,
@@ -184,12 +188,13 @@ interface FeaturedExperiencesProps {
 }
 
 export default function FeaturedExperiences({ experiences }: FeaturedExperiencesProps) {
+  const t = useTranslations("home")
   if (!experiences || experiences.length === 0) {
     return (
       <section style={{ padding: "5rem 0", backgroundColor: "white" }}>
         <div className="section-pad" style={{ maxWidth: "1280px", margin: "0 auto", paddingLeft: "80px", paddingRight: "80px" }}>
           <p style={{ color: "rgba(6,38,38,0.4)", fontWeight: 500 }}>
-            No featured experiences available yet.
+            {t("noFeatured")}
           </p>
         </div>
       </section>
@@ -212,7 +217,7 @@ export default function FeaturedExperiences({ experiences }: FeaturedExperiences
               marginBottom: "0.75rem",
               fontFamily: "'Montserrat', sans-serif",
             }}>
-              Trending Now
+              {t("trendingNow")}
             </p>
             <h2 style={{
               fontSize: "clamp(1.6rem, 3vw, 2.2rem)",
@@ -221,7 +226,7 @@ export default function FeaturedExperiences({ experiences }: FeaturedExperiences
               fontFamily: "'Montserrat', sans-serif",
               lineHeight: 1.2,
             }}>
-              Most popular experiences
+              {t("mostPopular")}
             </h2>
           </div>
         </Reveal>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl"
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Star, Loader2, Check, X } from "lucide-react";
@@ -12,6 +13,7 @@ interface WriteReviewProps {
 const font = "'Montserrat', sans-serif"
 
 export default function WriteReview({ experienceId, experienceTitle }: WriteReviewProps) {
+  const t = useTranslations("reviews")
   const [eligibleBookingId, setEligibleBookingId] = useState<string | null>(null)
   const [alreadyReviewed, setAlreadyReviewed] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -75,11 +77,11 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
 
   async function handleSubmit() {
     if (rating === 0) {
-      setError("Please select a rating")
+      setError(t("errRating"))
       return
     }
     if (!body.trim() || body.length < 20) {
-      setError("Please write at least 20 characters")
+      setError(t("errLength"))
       return
     }
     if (!eligibleBookingId) return
@@ -90,7 +92,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) {
-        setError("Please sign in to submit a review")
+        setError(t("errSignIn"))
         return
       }
 
@@ -107,7 +109,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
 
       if (submitError) {
         console.error('Review submit error:', submitError)
-        setError("Failed to submit review. Please try again.")
+        setError(t("errSubmit"))
         return
       }
 
@@ -118,7 +120,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
       setTimeout(() => window.location.reload(), 1500)
 
     } catch (err) {
-      setError("Something went wrong. Please try again.")
+      setError(t("errGeneric"))
       console.error(err)
     } finally {
       setSubmitting(false)
@@ -149,7 +151,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
           <Check size={14} color="white" strokeWidth={3} />
         </div>
         <p style={{ fontSize: "0.85rem", fontWeight: 600, color: "#006f6b", fontFamily: font }}>
-          {submitted ? "Review submitted! Thank you for your feedback." : "You've already reviewed this experience."}
+          {submitted ? t("submitted") : t("alreadyReviewed")}
         </p>
       </div>
     )
@@ -198,7 +200,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
           >
-            Write a Review
+            {t("write")}
           </button>
         </div>
       )}
@@ -223,7 +225,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
           }}>
             <div>
               <p style={{ color: "#89e3d5", fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "3px" }}>
-                Your Review
+                {t("yourReview")}
               </p>
               <h3 style={{ color: "white", fontWeight: 800, fontSize: "0.95rem", fontFamily: font }}>
                 {experienceTitle}
@@ -242,7 +244,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
             {/* Star Rating */}
             <div>
               <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.75rem" }}>
-                Overall Rating *
+                {t("overallRating")}
               </label>
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -268,7 +270,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
               </div>
               {rating > 0 && (
                 <p style={{ fontSize: "0.75rem", fontWeight: 600, color: "#9d691d", marginTop: "0.5rem" }}>
-                  {["", "Poor", "Fair", "Good", "Great", "Excellent!"][rating]}
+                  {["", t("rate1"), t("rate2"), t("rate3"), t("rate4"), t("rate5")][rating]}
                 </p>
               )}
             </div>
@@ -276,13 +278,13 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
             {/* Title */}
             <div>
               <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                Review Title <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>(optional)</span>
+                {t("reviewTitle")} <span style={{ textTransform: "none", fontWeight: 400, color: "rgba(6,38,38,0.4)" }}>({t("optional")})</span>
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Sum up your experience in a few words"
+                placeholder={t("titlePlaceholder")}
                 maxLength={100}
                 style={{
                   width: "100%", padding: "0.875rem 1rem",
@@ -301,12 +303,12 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
             {/* Body */}
             <div>
               <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                Your Review *
+                {t("yourReviewField")}
               </label>
               <textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder="Tell others about your experience. What did you enjoy? What was the host like? Would you recommend it?"
+                placeholder={t("bodyPlaceholder")}
                 rows={5}
                 maxLength={1000}
                 style={{
@@ -349,7 +351,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
                 onMouseEnter={(e) => e.currentTarget.style.borderColor = "#062626"}
                 onMouseLeave={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 onClick={handleSubmit}
@@ -371,7 +373,7 @@ export default function WriteReview({ experienceId, experienceTitle }: WriteRevi
                 {submitting ? (
                   <><Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> Submitting...</>
                 ) : (
-                  <>Submit Review <Check size={16} /></>
+                  <>{t("submit")} <Check size={16} /></>
                 )}
               </button>
             </div>

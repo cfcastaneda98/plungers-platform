@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Heart } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import { useFavorites } from "@/lib/FavoritesContext";
@@ -12,6 +13,7 @@ interface FavoriteButtonProps {
 
 export default function FavoriteButton({ experienceId, size = "card" }: FavoriteButtonProps) {
   const { isFavorited, toggleFavorite, isSignedIn } = useFavorites();
+  const t = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const favorited = isFavorited(experienceId);
@@ -34,7 +36,7 @@ export default function FavoriteButton({ experienceId, size = "card" }: Favorite
   return (
     <button
       onClick={handleClick}
-      aria-label={favorited ? "Remove from saved" : "Save experience"}
+      aria-label={favorited ? t("removeSaved") : t("saveExperience")}
       aria-pressed={favorited}
       style={{
         width: `${dimension}px`,

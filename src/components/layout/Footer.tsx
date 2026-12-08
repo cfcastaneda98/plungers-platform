@@ -2,29 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 
-const FOOTER_LINKS = {
-  Explore: [
-    { label: "All Experiences", href: "/experiences" },
-    { label: "Food Traditions", href: "/experiences?category=food-traditions" },
-    { label: "Nature & Local Knowledge", href: "/experiences?category=nature-local-knowledge" },
-    { label: "Music & Performance", href: "/experiences?category=music-performance" },
-    { label: "Art & Craftsmanship", href: "/experiences?category=art-craftsmanship" },
-  ],
-  "For Hosts": [
-    { label: "List Your Experience", href: "/apply" },
-    { label: "How It Works", href: "/#how-it-works" },
-    { label: "Host Guidelines", href: "/apply" },
-    { label: "Become a Host", href: "/apply" },
-  ],
-  Company: [
-    { label: "About Us", href: "/" },
-    { label: "Contact", href: "/" },
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Terms of Service", href: "/terms" },
-    { label: "Sustainability", href: "/" },
-  ],
-};
+// Labels are translation keys (messages "footer" / "categories"), so the footer follows the language switcher.
+const FOOTER_LINKS: { heading: string; links: { key: string; category?: boolean; href: string }[] }[] = [
+  { heading: "explore", links: [
+    { key: "allExperiences", href: "/experiences" },
+    { key: "food-traditions", category: true, href: "/experiences?category=food-traditions" },
+    { key: "nature-local-knowledge", category: true, href: "/experiences?category=nature-local-knowledge" },
+    { key: "music-performance", category: true, href: "/experiences?category=music-performance" },
+    { key: "art-craftsmanship", category: true, href: "/experiences?category=art-craftsmanship" },
+  ] },
+  { heading: "forHosts", links: [
+    { key: "listYourExperience", href: "/apply" },
+    { key: "howItWorks", href: "/#how-it-works" },
+    { key: "hostGuidelines", href: "/apply" },
+    { key: "becomeHost", href: "/apply" },
+  ] },
+  { heading: "company", links: [
+    { key: "aboutUs", href: "/" },
+    { key: "contact", href: "/" },
+    { key: "privacy", href: "/privacy" },
+    { key: "terms", href: "/terms" },
+    { key: "sustainability", href: "/" },
+  ] },
+];
 
 const SOCIAL_LINKS = [
   {
@@ -66,6 +68,8 @@ const SOCIAL_LINKS = [
 ];
 
 export default function Footer() {
+  const t = useTranslations("footer");
+  const tc = useTranslations("categories");
   // The "Become a Host" banner is for visitors; it is hidden inside the business workspace.
   const hideCta = usePathname().startsWith("/business");
   return (
@@ -105,7 +109,7 @@ export default function Footer() {
               marginBottom: "0.5rem",
               lineHeight: 1.2,
             }}>
-              Ready to share your culture?
+              {t("ctaTitle")}
             </h3>
             <p style={{
               color: "rgba(255,255,255,0.65)",
@@ -113,7 +117,7 @@ export default function Footer() {
               fontWeight: 500,
               fontFamily: "'Montserrat', sans-serif",
             }}>
-              Earn by sharing what you love with travelers from around the world.
+              {t("ctaBody")}
             </p>
           </div>
 
@@ -139,7 +143,7 @@ export default function Footer() {
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#00534d"}
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
           >
-            Become a Host →
+            {t("ctaButton")}
           </Link>
         </div>
       </div>
@@ -153,7 +157,7 @@ export default function Footer() {
             <Link href="/" style={{ display: "block", marginBottom: "1.25rem" }}>
               <img
                 src="/images/plungers-logo.svg"
-                alt="Plungers"
+                alt={t("logoAlt")}
                 style={{ height: "160px", width: "auto" }}
               />
             </Link>
@@ -164,7 +168,7 @@ export default function Footer() {
               fontFamily: "'Montserrat', sans-serif",
               marginBottom: "0.25rem",
             }}>
-              Plunge into a world of change
+              {t("tagline")}
             </p>
             <p style={{
               color: "rgba(255,255,255,0.35)",
@@ -203,7 +207,7 @@ export default function Footer() {
           </div>
 
           {/* Link Columns */}
-          {Object.entries(FOOTER_LINKS).map(([heading, links]) => (
+          {FOOTER_LINKS.map(({ heading, links }) => (
             <div key={heading}>
               <h4 style={{
                 fontWeight: 700,
@@ -215,11 +219,11 @@ export default function Footer() {
                 marginBottom: "1.25rem",
                 fontFamily: "'Montserrat', sans-serif",
               }}>
-                {heading}
+                {t(heading)}
               </h4>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.875rem" }}>
                 {links.map((link) => (
-                  <li key={link.label}>
+                  <li key={`${heading}-${link.key}`}>
                     <Link
                       href={link.href}
                       style={{
@@ -233,7 +237,7 @@ export default function Footer() {
                       onMouseEnter={(e) => e.currentTarget.style.color = "#89e3d5"}
                       onMouseLeave={(e) => e.currentTarget.style.color = "rgba(255,255,255,0.5)"}
                     >
-                      {link.label}
+                      {link.category ? tc(link.key) : t(link.key)}
                     </Link>
                   </li>
                 ))}
@@ -252,10 +256,10 @@ export default function Footer() {
         }}>
         {/* Left — Legal Links */}
         <div style={{ display: "flex", gap: "1.5rem" }}>
-          {["Privacy Policy", "Terms of Service"].map((label) => (
+          {(["privacy", "terms"] as const).map((label) => (
             <Link
               key={label}
-              href={label === "Privacy Policy" ? "/privacy" : "/terms"}
+              href={label === "privacy" ? "/privacy" : "/terms"}
               style={{
                 color: "rgba(255,255,255,0.35)",
                 fontSize: "0.75rem",
@@ -268,7 +272,7 @@ export default function Footer() {
               onMouseEnter={(e) => e.currentTarget.style.color = "rgba(255,255,255,0.7)"}
               onMouseLeave={(e) => e.currentTarget.style.color = "rgba(255,255,255,0.35)"}
             >
-              {label}
+              {t(label)}
             </Link>
           ))}
         </div>
@@ -281,7 +285,7 @@ export default function Footer() {
           fontFamily: "'Montserrat', sans-serif",
           textAlign: "center",
         }}>
-          © {new Date().getFullYear()} Plungers Cultural Immersions. All rights reserved.
+          © {new Date().getFullYear()} {t("copyright")}
         </p>
 
         {/* Right — Built by */}
@@ -292,7 +296,7 @@ export default function Footer() {
           fontFamily: "'Montserrat', sans-serif",
           textAlign: "right",
         }}>
-          Built by{" "}
+          {t("builtBy")}{" "}
           <span style={{ color: "#89e3d5", fontWeight: 700 }}>
             Element Seven
           </span>

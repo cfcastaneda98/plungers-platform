@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { Check, Calendar, Users, Hash } from "lucide-react";
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export default function BookingSuccessClient({ sessionId, amount, metadata }: Props) {
+  const t = useTranslations("booking")
+  const locale = useLocale()
   const font = "'Montserrat', sans-serif"
 
   return (
@@ -42,7 +45,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
           color: "#062626", textAlign: "center",
           marginBottom: "0.875rem", fontFamily: font, lineHeight: 1.2,
         }}>
-          Booking Confirmed!
+          {t("confirmed")}
         </h1>
 
         {/* Description */}
@@ -51,8 +54,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
           fontWeight: 500, lineHeight: 1.7, textAlign: "center",
           marginBottom: "2rem", maxWidth: "380px", margin: "0 auto 2rem",
         }}>
-          Your experience has been booked successfully. Check
-          your email for confirmation details.
+          {t("bookedBody")}
         </p>
 
         {/* Booking Summary Card */}
@@ -64,7 +66,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
             color: "#89e3d5", fontSize: "0.65rem", fontWeight: 700,
             textTransform: "uppercase", letterSpacing: "0.18em", marginBottom: "0.5rem",
           }}>
-            Booking Summary
+            {t("summary")}
           </p>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: "0.5rem" }}>
             <span style={{
@@ -94,9 +96,9 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
                 <Calendar size={16} color="#006f6b" />
               </div>
               <div>
-                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>Date</p>
+                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>{t("date")}</p>
                 <p style={{ fontSize: "0.9rem", fontWeight: 800, color: "#062626", fontFamily: font }}>
-                  {new Date(metadata.bookingDate).toLocaleDateString('en-US', {
+                  {new Date(metadata.bookingDate).toLocaleDateString(locale === 'es-mx' ? 'es-MX' : 'en-US', {
                     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
                   })}
                 </p>
@@ -110,9 +112,9 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
                 <Users size={16} color="#006f6b" />
               </div>
               <div>
-                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>Guests</p>
+                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>{t("guests")}</p>
                 <p style={{ fontSize: "0.9rem", fontWeight: 800, color: "#062626", fontFamily: font }}>
-                  {metadata.guests} {parseInt(metadata.guests) === 1 ? 'guest' : 'guests'}
+                  {t("guestCount", { count: parseInt(metadata.guests) || 0 })}
                 </p>
               </div>
             </div>
@@ -124,7 +126,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
                 <Hash size={16} color="#006f6b" />
               </div>
               <div>
-                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>Booking Reference</p>
+                <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "2px" }}>{t("reference")}</p>
                 <p style={{ fontSize: "0.78rem", fontWeight: 700, color: "#062626", fontFamily: font, wordBreak: "break-all" }}>
                   {sessionId.slice(0, 28)}...
                 </p>
@@ -139,15 +141,10 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
             fontSize: "1.1rem", fontWeight: 900, color: "#062626",
             textAlign: "center", marginBottom: "1.25rem", fontFamily: font,
           }}>
-            What happens next?
+            {t("whatNext")}
           </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
-            {[
-              "You'll receive a confirmation email shortly",
-              "Your host will be notified of your booking",
-              "You'll get meeting point details 24hrs before",
-              "Show up and enjoy your experience!",
-            ].map((item, i) => (
+            {["next1", "next2", "next3", "next4"].map((item, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: "0.875rem" }}>
                 <div style={{
                   width: "28px", height: "28px", borderRadius: "50%",
@@ -159,7 +156,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
                   {i + 1}
                 </div>
                 <p style={{ fontSize: "0.875rem", fontWeight: 500, color: "rgba(6,38,38,0.65)", lineHeight: 1.5 }}>
-                  {item}
+                  {t(item)}
                 </p>
               </div>
             ))}
@@ -181,7 +178,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#006f6b"}
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
           >
-            Explore More
+            {t("exploreMore")}
           </Link>
           <Link
             href="/"
@@ -203,7 +200,7 @@ export default function BookingSuccessClient({ sessionId, amount, metadata }: Pr
               e.currentTarget.style.color = "#062626";
             }}
           >
-            Back to Home
+            {t("backHome")}
           </Link>
         </div>
 

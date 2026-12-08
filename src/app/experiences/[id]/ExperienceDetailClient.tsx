@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl"
+import { useCategoryLabel } from "@/lib/categoryLabel"
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -33,12 +35,12 @@ const CATEGORY_IMAGES: { [key: string]: string } = {
   'default': 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1200&q=80',
 }
 
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`
+function formatDuration(minutes: number, tr: (k: string, v?: Record<string, number>) => string): string {
+  if (minutes < 60) return tr("durationMinutes", { minutes })
   const hours = Math.floor(minutes / 60)
   const remaining = minutes % 60
-  if (remaining === 0) return `${hours} hour${hours > 1 ? 's' : ''}`
-  return `${hours}h ${remaining}min`
+  if (remaining === 0) return tr("durationHours", { hours })
+  return tr("durationHoursMinutes", { hours, minutes: remaining })
 }
 
 const TIME_SLOTS = [
@@ -47,11 +49,9 @@ const TIME_SLOTS = [
   "16:00", "17:00", "18:00",
 ]
 
-function formatTimeLabel(time: string): string {
+function formatTimeLabel(time: string, locale: string): string {
   const [h, m] = time.split(":").map(Number)
-  const period = h >= 12 ? "PM" : "AM"
-  const hour12 = h % 12 === 0 ? 12 : h % 12
-  return `${hour12}:${m.toString().padStart(2, "0")} ${period}`
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(locale === "es-mx" ? "es-MX" : "en-US", { hour: "numeric", minute: "2-digit" })
 }
 
 // Picks a sensible icon for a "What's included" line based on its wording,
@@ -75,6 +75,7 @@ function getIncludeIcon(text: string) {
 // but not every record has that curated yet. Until hosts can fill this in
 // through the dashboard, fall back to a generic set rather than showing an
 // empty or sparse section.
+// English wording is kept only to pick an icon; the visible text comes from the translations (defaultInclude1..4).
 const DEFAULT_INCLUDES = [
   "Professional local guide",
   "All necessary equipment",
@@ -103,6 +104,10 @@ export default function ExperienceDetailClient({
   experience,
   similarExperiences,
 }: Props) {
+  const t = useTranslations("experienceDetail")
+  const th = useTranslations("home")
+  const locale = useLocale()
+  const catLabel = useCategoryLabel()
   const [guests, setGuests] = useState(1)
   const [selectedDate, setSelectedDate] = useState("")
   const [selectedTime, setSelectedTime] = useState("")
@@ -153,18 +158,18 @@ export default function ExperienceDetailClient({
     return { label, slug: config?.slug, bg: config?.bg || "#f4f7f7", color: config?.color || "#062626" }
   })
 
-  const displayIncludes = ((experience.includes && experience.includes.length >= 4)
-    ? experience.includes
-    : DEFAULT_INCLUDES
+  const displayIncludes: { text: string; iconSource: string }[] = ((experience.includes && experience.includes.length >= 4)
+    ? experience.includes.map((text) => ({ text, iconSource: text }))
+    : DEFAULT_INCLUDES.map((en, i) => ({ text: t(`defaultInclude${i + 1}`), iconSource: en }))
   ).slice(0, 10)
 
   async function handleBooking() {
     if (!selectedDate) {
-      setBookingError("Please select a date first")
+      setBookingError(t("errDate"))
       return
     }
     if (!selectedTime) {
-      setBookingError("Please select a time first")
+      setBookingError(t("errTime"))
       return
     }
     setBookingLoading(true)
@@ -173,7 +178,7 @@ export default function ExperienceDetailClient({
       const { data: { session } } = await supabase.auth.getSession()
       const email = guestEmail.trim()
       if (!session && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        setBookingError("Please enter a valid email address for your receipt")
+        setBookingError(t("errEmail"))
         return
       }
       const response = await fetch('/api/checkout', {
@@ -194,10 +199,10 @@ export default function ExperienceDetailClient({
       if (data.url) {
         window.location.href = data.url
       } else {
-        setBookingError(typeof data.error === "string" && data.error ? data.error : "Failed to create booking. Please try again.")
+        setBookingError(typeof data.error === "string" && data.error ? data.error : t("errCreate"))
       }
     } catch {
-      setBookingError("Something went wrong. Please try again.")
+      setBookingError(t("errGeneric"))
     } finally {
       setBookingLoading(false)
     }
@@ -239,10 +244,10 @@ export default function ExperienceDetailClient({
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem" }}>
                 {[
-                  { icon: <Star size={13} fill="#9d691d" color="#9d691d" />, text: `${experience.average_rating.toFixed(1)} (${experience.total_reviews} reviews)`, color: "#062626" },
+                  { icon: <Star size={13} fill="#9d691d" color="#9d691d" />, text: `${experience.average_rating.toFixed(1)} (${t("reviewsCount", { count: experience.total_reviews })})`, color: "#062626" },
                   { icon: <MapPin size={13} />, text: `${experience.city}, ${experience.country}`, color: "#006f6b" },
-                  { icon: <Clock size={13} />, text: formatDuration(experience.duration_minutes), color: "#8a9e9e" },
-                  { icon: <Users size={13} />, text: `Up to ${experience.max_guests} guests`, color: "#8a9e9e" },
+                  { icon: <Clock size={13} />, text: formatDuration(experience.duration_minutes, th), color: "#8a9e9e" },
+                  { icon: <Users size={13} />, text: t("upToGuests", { count: experience.max_guests }), color: "#8a9e9e" },
                   ...(experience.languages ? [{ icon: <Globe size={13} />, text: experience.languages.join(', '), color: "#8a9e9e" }] : []),
                 ].map((item, i) => (
                   <span key={i} style={{ display: "flex", alignItems: "center", gap: "5px", color: item.color, fontSize: "0.8rem", fontWeight: 600 }}>
@@ -257,7 +262,7 @@ export default function ExperienceDetailClient({
             <Reveal distance={12}>
             <div style={{ marginBottom: "1.75rem" }}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "0.875rem", fontFamily: font }}>
-                About this experience
+                {t("about")}
               </h2>
               <p style={{
                 color: "rgba(6,38,38,0.65)", lineHeight: 1.75, fontWeight: 500, fontSize: "0.9rem",
@@ -278,7 +283,7 @@ export default function ExperienceDetailClient({
                     fontFamily: font, padding: 0, marginTop: "0.5rem",
                   }}
                 >
-                  {descExpanded ? "Show less" : "Show more"}
+                  {descExpanded ? t("showLess") : t("showMore")}
                   <ChevronDown size={14} style={{ transform: descExpanded ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
                 </button>
               )}
@@ -287,7 +292,7 @@ export default function ExperienceDetailClient({
               {categoryBadges.length > 0 && (
                 <div style={{ marginTop: "1.25rem" }}>
                   <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.4)", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.625rem" }}>
-                    Experience Categories:
+                    {t("categoriesLabel")}
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                     {categoryBadges.map((badge) => {
@@ -303,7 +308,7 @@ export default function ExperienceDetailClient({
                           }}
                         >
                           {badge.slug && <CategoryIcon slug={badge.slug} size={22} color={badge.color} />}
-                          {badge.label}
+                          {catLabel(badge.label)}
                         </span>
                       )
                     })}
@@ -317,17 +322,17 @@ export default function ExperienceDetailClient({
             <Reveal distance={12} delay={50}>
             <div style={{ marginBottom: "1.75rem" }}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "1rem", fontFamily: font }}>
-                What&apos;s included
+                {t("included")}
               </h2>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "1.5rem 2rem" }}>
                 {displayIncludes.map((item, i) => {
-                  const Icon = getIncludeIcon(item)
+                  const Icon = getIncludeIcon(item.iconSource)
                   return (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: "160px" }}>
                       <div style={{ width: "36px", height: "36px", borderRadius: "10px", backgroundColor: "rgba(0,111,107,0.08)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         <Icon size={16} color="#006f6b" />
                       </div>
-                      <span style={{ fontSize: "0.825rem", color: "rgba(6,38,38,0.7)", fontWeight: 600, lineHeight: 1.3 }}>{item}</span>
+                      <span style={{ fontSize: "0.825rem", color: "rgba(6,38,38,0.7)", fontWeight: 600, lineHeight: 1.3 }}>{item.text}</span>
                     </div>
                   )
                 })}
@@ -339,7 +344,7 @@ export default function ExperienceDetailClient({
             {experience.excludes && experience.excludes.length > 0 && (
               <div style={{ marginBottom: "1.75rem" }}>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "0.875rem", fontFamily: font }}>
-                  Not included
+                  {t("notIncluded")}
                 </h2>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.625rem" }}>
                   {experience.excludes.map((item, i) => (
@@ -359,7 +364,7 @@ export default function ExperienceDetailClient({
             {experience.requirements && experience.requirements.length > 0 && (
               <div style={{ marginBottom: "1.75rem" }}>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "0.875rem", fontFamily: font }}>
-                  Requirements
+                  {t("requirements")}
                 </h2>
                 <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                   {experience.requirements.map((req, i) => (
@@ -377,7 +382,7 @@ export default function ExperienceDetailClient({
             {business && (
               <div style={{ marginBottom: "1.75rem", padding: "1.5rem", backgroundColor: "white", borderRadius: "16px", border: "1.5px solid #e0eeee" }}>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "1.25rem", fontFamily: font }}>
-                  About your host
+                  {t("aboutHost")}
                 </h2>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem", marginBottom: "1.25rem" }}>
                   <div style={{ width: "56px", height: "56px", borderRadius: "14px", backgroundColor: "#062626", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -406,7 +411,7 @@ export default function ExperienceDetailClient({
                 {(business.instagram_url || business.facebook_url || business.tiktok_url || business.twitter_url || business.youtube_url) && (
                   <div>
                     <p style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(6,38,38,0.35)", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.75rem" }}>
-                      Follow on social media
+                      {t("followSocial")}
                     </p>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                       {business.instagram_url && (
@@ -464,7 +469,7 @@ export default function ExperienceDetailClient({
             <Reveal distance={12}>
             <div style={{ marginBottom: "1.75rem" }}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "0.875rem", fontFamily: font }}>
-                Location
+                {t("location")}
               </h2>
               <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "rgba(6,38,38,0.55)", fontSize: "0.85rem", fontWeight: 500, marginBottom: "1rem" }}>
                 <MapPin size={14} color="#006f6b" />
@@ -481,7 +486,7 @@ export default function ExperienceDetailClient({
                 <div style={{ width: "100%", height: "200px", backgroundColor: "white", borderRadius: "14px", border: "1.5px solid #e0eeee", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <div style={{ textAlign: "center" }}>
                     <MapPin size={28} color="#006f6b" style={{ margin: "0 auto 8px" }} />
-                    <p style={{ color: "rgba(6,38,38,0.35)", fontSize: "0.8rem", fontWeight: 500 }}>Location not available</p>
+                    <p style={{ color: "rgba(6,38,38,0.35)", fontSize: "0.8rem", fontWeight: 500 }}>{t("locationUnavailable")}</p>
                   </div>
                 </div>
               )}
@@ -510,11 +515,11 @@ export default function ExperienceDetailClient({
               {/* Price Header */}
               <div style={{ backgroundColor: "#062626", padding: "1.5rem" }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: "6px", marginBottom: "0.5rem" }}>
-                  <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", fontWeight: 500 }}>from</span>
+                  <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", fontWeight: 500 }}>{th("from")}</span>
                   <span style={{ fontSize: "2.5rem", fontWeight: 900, color: "white", fontFamily: font, lineHeight: 1 }}>
                     ${experience.price}
                   </span>
-                  <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", fontWeight: 500 }}>/ person</span>
+                  <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", fontWeight: 500 }}>{t("perPerson")}</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <span style={{ fontSize: "1rem", fontWeight: 900, color: "white", fontFamily: font }}>
@@ -522,7 +527,7 @@ export default function ExperienceDetailClient({
                   </span>
                   <Star size={13} fill="#9d691d" color="#9d691d" />
                   <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.75rem", fontWeight: 500 }}>
-                    ({experience.total_reviews} reviews)
+                    ({t("reviewsCount", { count: experience.total_reviews })})
                   </span>
                 </div>
               </div>
@@ -533,7 +538,7 @@ export default function ExperienceDetailClient({
                 {/* Date */}
                 <div>
                   <label style={{ display: "block", fontSize: "0.65rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                    Select Date
+                    {t("selectDate")}
                   </label>
                   <div style={{ position: "relative" }}>
                     <Calendar size={14} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#006f6b" }} />
@@ -550,7 +555,7 @@ export default function ExperienceDetailClient({
                 {/* Time */}
                 <div>
                   <label style={{ display: "block", fontSize: "0.65rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                    Select Time
+                    {t("selectTime")}
                   </label>
                   <div style={{ position: "relative" }}>
                     <Clock size={14} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#006f6b", pointerEvents: "none" }} />
@@ -559,9 +564,9 @@ export default function ExperienceDetailClient({
                       onChange={(e) => setSelectedTime(e.target.value)}
                       style={{ width: "100%", appearance: "none", paddingLeft: "2.25rem", paddingRight: "2rem", paddingTop: "0.75rem", paddingBottom: "0.75rem", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", fontSize: "0.85rem", fontWeight: 500, color: "#062626", outline: "none", cursor: "pointer", fontFamily: font, boxSizing: "border-box" as const }}
                     >
-                      <option value="">Choose a time</option>
+                      <option value="">{t("chooseTime")}</option>
                       {TIME_SLOTS.map((time) => (
-                        <option key={time} value={time}>{formatTimeLabel(time)}</option>
+                        <option key={time} value={time}>{formatTimeLabel(time, locale)}</option>
                       ))}
                     </select>
                     <ChevronDown size={14} style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", pointerEvents: "none" }} />
@@ -571,7 +576,7 @@ export default function ExperienceDetailClient({
                 {/* Guests */}
                 <div>
                   <label style={{ display: "block", fontSize: "0.65rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                    Guests
+                    {t("guests")}
                   </label>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", padding: "0.625rem 0.875rem" }}>
                     <button
@@ -581,7 +586,7 @@ export default function ExperienceDetailClient({
                       -
                     </button>
                     <span style={{ flex: 1, textAlign: "center", fontWeight: 700, fontSize: "0.9rem", color: "#062626", fontFamily: font }}>
-                      {guests} {guests === 1 ? 'guest' : 'guests'}
+                      {t("guestCount", { count: guests })}
                     </span>
                     <button
                       onClick={() => setGuests(Math.min(experience.max_guests, guests + 1))}
@@ -591,22 +596,22 @@ export default function ExperienceDetailClient({
                     </button>
                   </div>
                   <p style={{ fontSize: "0.7rem", color: "rgba(6,38,38,0.35)", fontWeight: 500, marginTop: "4px" }}>
-                    Min {experience.min_guests} — Max {experience.max_guests} guests
+                    {t("minMax", { min: experience.min_guests, max: experience.max_guests })}
                   </p>
                 </div>
 
                 {/* Price Breakdown */}
                 <div style={{ backgroundColor: "#f4f7f7", borderRadius: "10px", padding: "1rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", fontWeight: 500, color: "rgba(6,38,38,0.55)" }}>
-                    <span>${experience.price} × {guests} {guests === 1 ? 'guest' : 'guests'}</span>
+                    <span>${experience.price} × {t("guestCount", { count: guests })}</span>
                     <span>${totalPrice.toFixed(2)}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", fontWeight: 500, color: "rgba(6,38,38,0.55)" }}>
-                    <span>Platform fee</span>
+                    <span>{t("platformFee")}</span>
                     <span>${(totalPrice * 0.1).toFixed(2)}</span>
                   </div>
                   <div style={{ borderTop: "1px solid #e0eeee", paddingTop: "0.5rem", display: "flex", justifyContent: "space-between", fontSize: "0.95rem", fontWeight: 900, color: "#062626", fontFamily: font }}>
-                    <span>Total</span>
+                    <span>{t("total")}</span>
                     <span>${(totalPrice * 1.1).toFixed(2)}</span>
                   </div>
                 </div>
@@ -615,7 +620,7 @@ export default function ExperienceDetailClient({
                 {!signedInEmail && (
                   <div>
                     <label style={{ display: "block", fontSize: "0.65rem", fontWeight: 700, color: "#062626", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "0.5rem" }}>
-                      Email for your receipt
+                      {t("receiptEmail")}
                     </label>
                     <input
                       type="email"
@@ -627,7 +632,7 @@ export default function ExperienceDetailClient({
                       style={{ width: "100%", padding: "0.75rem 0.875rem", backgroundColor: "#f4f7f7", border: "1.5px solid #e0eeee", borderRadius: "10px", fontSize: "0.85rem", color: "#062626", outline: "none", fontFamily: font, boxSizing: "border-box" as const }}
                     />
                     <p style={{ marginTop: "0.4rem", fontSize: "0.7rem", color: "#5a7272", fontFamily: font }}>
-                      No account needed. Your receipt is sent here after payment.
+                      {t("receiptNote")}
                     </p>
                   </div>
                 )}
@@ -664,18 +669,18 @@ export default function ExperienceDetailClient({
                   onMouseLeave={(e) => { if (selectedDate && selectedTime && !bookingLoading) e.currentTarget.style.backgroundColor = "#006f6b" }}
                 >
                   {bookingLoading ? (
-                    <><Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> Processing...</>
+                    <><Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> {t("processing")}</>
                   ) : !selectedDate ? (
-                    "Select a Date First"
+                    t("dateFirst")
                   ) : !selectedTime ? (
-                    "Select a Time First"
+                    t("timeFirst")
                   ) : (
-                    "Book Now →"
+                    t("bookNow")
                   )}
                 </button>
 
                 <p style={{ textAlign: "center", fontSize: "0.72rem", color: "rgba(6,38,38,0.35)", fontWeight: 500 }}>
-                  You won&apos;t be charged yet
+                  {t("notChargedYet")}
                 </p>
               </div>
             </div>
@@ -683,10 +688,10 @@ export default function ExperienceDetailClient({
             {/* Need Help */}
             <div style={{ marginTop: "1rem", padding: "1.25rem", backgroundColor: "white", borderRadius: "14px", border: "1.5px solid #e0eeee", textAlign: "center" }}>
               <p style={{ fontSize: "0.85rem", fontWeight: 700, color: "#062626", marginBottom: "4px", fontFamily: font }}>
-                Need help?
+                {t("needHelp")}
               </p>
               <p style={{ fontSize: "0.75rem", color: "rgba(6,38,38,0.45)", fontWeight: 500 }}>
-                Our team is available 24/7 to assist you
+                {t("helpBody")}
               </p>
             </div>
           </div>
@@ -697,7 +702,7 @@ export default function ExperienceDetailClient({
         {similarExperiences.length > 0 && (
           <div style={{ marginTop: "4rem", paddingTop: "2.5rem", borderTop: "1px solid #e0eeee" }}>
             <h2 style={{ fontSize: "1.4rem", fontWeight: 900, color: "#062626", marginBottom: "2rem", fontFamily: font }}>
-              Similar experiences you might like
+              {t("similar")}
             </h2>
             <div className="similar-grid" style={{ gap: "1.25rem" }}>
               {similarExperiences.map((exp) => (

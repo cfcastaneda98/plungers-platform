@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,9 +15,9 @@ import AuthLayout from "@/components/layout/AuthLayout";
 type AccountType = "traveler" | "business";
 
 const PASSWORD_RULES = [
-  { label: "At least 8 characters", test: (p: string) => p.length >= 8 },
-  { label: "One uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
-  { label: "One number", test: (p: string) => /[0-9]/.test(p) },
+  { label: "ruleLength", test: (p: string) => p.length >= 8 },
+  { label: "ruleUpper", test: (p: string) => /[A-Z]/.test(p) },
+  { label: "ruleNumber", test: (p: string) => /[0-9]/.test(p) },
 ];
 
 const font = "'Montserrat', sans-serif"
@@ -57,6 +58,7 @@ const labelStyle = {
 }
 
 export default function RegisterClient() {
+  const t = useTranslations("auth");
   const router = useRouter();
   const [accountType, setAccountType] = useState<AccountType>("traveler");
   const [fullName, setFullName] = useState("");
@@ -73,9 +75,9 @@ export default function RegisterClient() {
   const passwordStrength = PASSWORD_RULES.filter(r => r.test(password)).length;
 
   async function handleRegister() {
-    if (!fullName.trim()) { setError("Please enter your full name"); return; }
-    if (!email.trim() || !email.includes("@")) { setError("Please enter a valid email address"); return; }
-    if (passwordStrength < 3) { setError("Please meet all password requirements"); return; }
+    if (!fullName.trim()) { setError(t("errName")); return; }
+    if (!email.trim() || !email.includes("@")) { setError(t("errEmail")); return; }
+    if (passwordStrength < 3) { setError(t("errPassword")); return; }
 
     setLoading(true);
     setError("");
@@ -91,13 +93,13 @@ export default function RegisterClient() {
 
       if (authError) {
         setError(authError.message.includes("already registered")
-          ? "An account with this email already exists."
+          ? t("errExists")
           : authError.message);
         return;
       }
       setSuccess(true);
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setLoading(false);
     }
@@ -114,9 +116,9 @@ export default function RegisterClient() {
           queryParams: { access_type: "offline", prompt: "consent" },
         },
       });
-      if (authError) setError("Google sign up failed. Please try again.");
+      if (authError) setError(t("errProviderSignup", { provider: "Google" }));
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(t("errGeneric"));
     } finally {
       setGoogleLoading(false);
     }
@@ -132,9 +134,9 @@ export default function RegisterClient() {
             redirectTo: `${window.location.origin}/auth/callback`,
           },
         });
-        if (authError) setError("Facebook sign in failed. Please try again.");
+        if (authError) setError(t("errProvider", { provider: "Facebook" }));
       } catch {
-        setError("Something went wrong. Please try again.");
+        setError(t("errGeneric"));
       } finally {
         setFacebookLoading(false);
       }
@@ -151,9 +153,9 @@ export default function RegisterClient() {
             scopes: "email",
           },
         });
-        if (authError) setError("Microsoft sign in failed. Please try again.");
+        if (authError) setError(t("errProvider", { provider: "Microsoft" }));
       } catch {
-        setError("Something went wrong. Please try again.");
+        setError(t("errGeneric"));
       } finally {
         setMicrosoftLoading(false);
       }
@@ -177,12 +179,12 @@ export default function RegisterClient() {
             <Check size={44} color="#006f6b" strokeWidth={2.5} />
           </div>
           <h1 style={{ fontSize: "1.8rem", fontWeight: 900, color: "#062626", marginBottom: "0.875rem", fontFamily: font }}>
-            Check your email!
+            {t("checkEmail")}
           </h1>
           <p style={{ color: "rgba(6,38,38,0.55)", fontWeight: 500, lineHeight: 1.7, marginBottom: "2rem", fontSize: "0.9rem" }}>
-            We sent a confirmation link to{" "}
+            {t("sentLinkTo")}{" "}
             <span style={{ fontWeight: 700, color: "#062626" }}>{email}</span>.
-            Click it to activate your account.
+            {" "}{t("clickToActivate")}
           </p>
           <Link href="/auth/login" style={{
             display: "inline-flex", alignItems: "center", gap: "0.5rem",
@@ -190,7 +192,7 @@ export default function RegisterClient() {
             fontSize: "0.9rem", padding: "1rem 2.5rem", borderRadius: "9999px",
             textDecoration: "none", fontFamily: font,
           }}>
-            Go to Sign In
+            {t("goToSignIn")}
           </Link>
         </div>
       </main>
@@ -199,10 +201,10 @@ export default function RegisterClient() {
 
   return (
     <AuthLayout
-      eyebrow="Join Plungers"
-      headline="Travel deeper. Connect locally."
-      subtext="Create your account to book hands-on cultural experiences with verified local hosts around the world."
-      bullets={["Verified local hosts", "Secure, protected payments", "Free cancellation up to 48h before"]}
+      eyebrow={t("regEyebrow")}
+      headline={t("regHeadline")}
+      subtext={t("regSubtext")}
+      bullets={[t("regBullet1"), t("regBullet2"), t("regBullet3")]}
       imageUrl="https://images.unsplash.com/photo-1493707553966-283afac8c358?w=1200&q=80"
     >
 
@@ -217,20 +219,20 @@ export default function RegisterClient() {
         {/* Header */}
         <div style={{ textAlign: "center", marginBottom: "2rem" }}>
           <h1 style={{ fontSize: "2rem", fontWeight: 900, color: "#062626", marginBottom: "0.5rem", fontFamily: font }}>
-            Create your account
+            {t("createAccount")}
           </h1>
           <p style={{ color: "rgba(6,38,38,0.5)", fontSize: "0.875rem", fontWeight: 500 }}>
-            Join the Plungers community today
+            {t("joinToday")}
           </p>
         </div>
 
         {/* Account Type Toggle */}
         <div style={{ marginBottom: "1.75rem" }}>
-          <label style={labelStyle}>I want to</label>
+          <label style={labelStyle}>{t("iWantTo")}</label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
             {[
-              { type: "traveler" as AccountType, label: "Book Experiences", Icon: Globe },
-              { type: "business" as AccountType, label: "Host Experiences", Icon: Home },
+              { type: "traveler" as AccountType, label: "roleTraveler", Icon: Globe },
+              { type: "business" as AccountType, label: "roleHost", Icon: Home },
             ].map((opt) => (
               <button
                 key={opt.type}
@@ -257,7 +259,7 @@ export default function RegisterClient() {
                   color: accountType === opt.type ? "white" : "rgba(6,38,38,0.6)",
                   fontFamily: font,
                 }}>
-                  {opt.label}
+                  {t(opt.label)}
                 </span>
               </button>
             ))}
@@ -292,7 +294,7 @@ export default function RegisterClient() {
                 <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 001.83 5.4L4.5 7.49a4.77 4.77 0 014.48-3.31z"/>
               </svg>
             )}
-            Continue with Google
+            {t("continueGoogle")}
           </button>
 
           {/* Facebook */}
@@ -317,7 +319,7 @@ export default function RegisterClient() {
                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
               </svg>
             )}
-            Continue with Facebook
+            {t("continueFacebook")}
           </button>
 
           {/* Microsoft */}
@@ -345,14 +347,14 @@ export default function RegisterClient() {
                 <rect x="13" y="13" width="10" height="10" fill="#FFB900"/>
               </svg>
             )}
-            Continue with Microsoft
+            {t("continueMicrosoft")}
           </button>
         </div>
 
         {/* Divider */}
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.75rem" }}>
           <div style={{ flex: 1, height: "1px", backgroundColor: "#e0eeee" }} />
-          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgba(6,38,38,0.3)", textTransform: "uppercase", letterSpacing: "0.1em" }}>or</span>
+          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgba(6,38,38,0.3)", textTransform: "uppercase", letterSpacing: "0.1em" }}>{t("or")}</span>
           <div style={{ flex: 1, height: "1px", backgroundColor: "#e0eeee" }} />
         </div>
 
@@ -361,13 +363,13 @@ export default function RegisterClient() {
 
           {/* Full Name */}
           <div>
-            <label style={labelStyle}>Full Name</label>
+            <label style={labelStyle}>{t("fullName")}</label>
             <div style={{ position: "relative" }}>
               <User size={15} style={iconStyle} />
               <input
                 type="text" value={fullName}
                 onChange={(e) => { setFullName(e.target.value); setError(""); }}
-                placeholder="Your full name" style={inputStyle}
+                placeholder={t("fullNamePlaceholder")} style={inputStyle}
                 onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                 onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
               />
@@ -376,13 +378,13 @@ export default function RegisterClient() {
 
           {/* Email */}
           <div>
-            <label style={labelStyle}>Email Address</label>
+            <label style={labelStyle}>{t("email")}</label>
             <div style={{ position: "relative" }}>
               <Mail size={15} style={iconStyle} />
               <input
                 type="email" value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(""); }}
-                placeholder="you@email.com" style={inputStyle}
+                placeholder={t("emailPlaceholder")} style={inputStyle}
                 onFocus={(e) => e.currentTarget.style.borderColor = "#006f6b"}
                 onBlur={(e) => e.currentTarget.style.borderColor = "#e0eeee"}
               />
@@ -391,7 +393,7 @@ export default function RegisterClient() {
 
           {/* Password */}
           <div>
-            <label style={labelStyle}>Password</label>
+            <label style={labelStyle}>{t("password")}</label>
             <div style={{ position: "relative" }}>
               <Lock size={15} style={iconStyle} />
               <input
@@ -404,6 +406,7 @@ export default function RegisterClient() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                 onClick={() => setShowPassword(!showPassword)}
                 style={{
                   position: "absolute", right: "14px", top: "50%",
@@ -412,7 +415,7 @@ export default function RegisterClient() {
                   color: "rgba(6,38,38,0.35)", display: "flex", alignItems: "center",
                 }}
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
               </button>
             </div>
 
@@ -446,7 +449,7 @@ export default function RegisterClient() {
                         color: rule.test(password) ? "#006f6b" : "rgba(6,38,38,0.4)",
                         transition: "color 0.2s",
                       }}>
-                        {rule.label}
+                        {t(rule.label)}
                       </span>
                     </div>
                   ))}
@@ -478,25 +481,25 @@ export default function RegisterClient() {
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#062626"}
           >
             {loading ? (
-              <><Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> Creating account...</>
+              <><Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> {t("creating")}</>
             ) : (
-              "Create Account"
+              t("createAccountButton")
             )}
           </button>
 
           <p style={{ textAlign: "center", fontSize: "0.75rem", color: "rgba(6,38,38,0.4)", fontWeight: 500 }}>
-            By creating an account you agree to our{" "}
-            <Link href="/" style={{ color: "#006f6b", fontWeight: 700, textDecoration: "none" }}>Terms of Service</Link>
-            {" "}and{" "}
-            <Link href="/" style={{ color: "#006f6b", fontWeight: 700, textDecoration: "none" }}>Privacy Policy</Link>
+            {t("agreePrefix")}{" "}
+            <Link href="/terms" style={{ color: "#006f6b", fontWeight: 700, textDecoration: "none" }}>{t("terms")}</Link>
+            {" "}{t("and")}{" "}
+            <Link href="/privacy" style={{ color: "#006f6b", fontWeight: 700, textDecoration: "none" }}>{t("privacy")}</Link>
           </p>
         </div>
 
         {/* Footer */}
         <p style={{ textAlign: "center", fontSize: "0.85rem", color: "rgba(6,38,38,0.5)", marginTop: "1.5rem", fontWeight: 500 }}>
-          Already have an account?{" "}
+          {t("haveAccount")}{" "}
           <Link href="/auth/login" style={{ color: "#006f6b", fontWeight: 700, textDecoration: "none" }}>
-            Sign In
+            {t("signIn")}
           </Link>
         </p>
       </div>

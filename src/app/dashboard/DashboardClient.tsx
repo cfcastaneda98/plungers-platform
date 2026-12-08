@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl"
+import { useCategoryLabel } from "@/lib/categoryLabel"
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,22 +46,27 @@ interface Booking {
 const font = "'Montserrat', sans-serif"
 
 const STATUS_STYLES: { [key: string]: { bg: string; color: string; label: string } } = {
-  pending: { bg: "rgba(245,158,11,0.1)", color: "#d97706", label: "Pending" },
-  confirmed: { bg: "rgba(0,111,107,0.1)", color: "#006f6b", label: "Confirmed" },
-  completed: { bg: "rgba(6,38,38,0.08)", color: "#062626", label: "Completed" },
-  canceled: { bg: "rgba(239,68,68,0.1)", color: "#dc2626", label: "Canceled" },
-  refunded: { bg: "rgba(139,92,246,0.1)", color: "#7c3aed", label: "Refunded" },
+  pending: { bg: "rgba(245,158,11,0.1)", color: "#d97706", label: "statusPending" },
+  confirmed: { bg: "rgba(0,111,107,0.1)", color: "#006f6b", label: "statusConfirmed" },
+  completed: { bg: "rgba(6,38,38,0.08)", color: "#062626", label: "statusCompleted" },
+  canceled: { bg: "rgba(239,68,68,0.1)", color: "#dc2626", label: "statusCanceled" },
+  refunded: { bg: "rgba(139,92,246,0.1)", color: "#7c3aed", label: "statusRefunded" },
 }
 
-function formatDuration(minutes: number): string {
+function formatDuration(minutes: number, tr: (k: string, v?: Record<string, number>) => string): string {
   const hours = Math.floor(minutes / 60)
   const remaining = minutes % 60
-  if (hours === 0) return `${minutes} min`
-  if (remaining === 0) return `${hours}h`
-  return `${hours}h ${remaining}min`
+  if (hours === 0) return tr("durationMinutes", { minutes })
+  if (remaining === 0) return tr("durationShortHours", { hours })
+  return tr("durationHoursMinutes", { hours, minutes: remaining })
 }
 
 export default function DashboardClient() {
+  const t = useTranslations("dashboard")
+  const th = useTranslations("home")
+  const locale = useLocale()
+  const dateLocale = locale === "es-mx" ? "es-MX" : "en-US"
+  const catLabel = useCategoryLabel()
   const router = useRouter()
   const searchParams = useSearchParams()
   const { isFavorited } = useFavorites()
@@ -143,7 +150,7 @@ export default function DashboardClient() {
         <div style={{ textAlign: "center" }}>
           <Loader2 size={32} color="#006f6b" style={{ animation: "spin 1s linear infinite", margin: "0 auto 1rem" }} />
           <p style={{ color: "rgba(6,38,38,0.5)", fontWeight: 500, fontSize: "0.9rem" }}>
-            Loading your dashboard...
+            {t("loading")}
           </p>
         </div>
       </main>
@@ -173,10 +180,10 @@ export default function DashboardClient() {
               </div>
               <div>
                 <p style={{ color: "#89e3d5", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: "4px" }}>
-                  My Account
+                  {t("myAccount")}
                 </p>
                 <h1 style={{ color: "white", fontWeight: 900, fontSize: "clamp(1.2rem, 3vw, 1.6rem)", fontFamily: font, lineHeight: 1.2 }}>
-                  {user?.user_metadata?.full_name || "Welcome back!"}
+                  {user?.user_metadata?.full_name || t("welcomeBack")}
                 </h1>
               </div>
             </div>
@@ -196,16 +203,16 @@ export default function DashboardClient() {
               onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.1)"}
             >
               <LogOut size={14} />
-              Sign Out
+              {t("signOut")}
             </button>
           </div>
 
           {/* Tabs */}
           <div style={{ display: "flex", gap: "0.25rem", marginTop: "2rem" }}>
             {[
-              { key: "bookings", label: "My Bookings" },
-              { key: "saved", label: "Saved" },
-              { key: "profile", label: "Profile" },
+              { key: "bookings", label: "tabBookings" },
+              { key: "saved", label: "tabSaved" },
+              { key: "profile", label: "tabProfile" },
             ].map((tab) => (
               <button
                 key={tab.key}
@@ -220,7 +227,7 @@ export default function DashboardClient() {
                   cursor: "pointer", fontFamily: font, transition: "all 0.2s",
                 }}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
           </div>
@@ -245,10 +252,10 @@ export default function DashboardClient() {
                   <Package size={36} color="#006f6b" />
                 </div>
                 <h3 style={{ fontSize: "1.3rem", fontWeight: 900, color: "#062626", marginBottom: "0.75rem", fontFamily: font }}>
-                  No bookings yet
+                  {t("noBookings")}
                 </h3>
                 <p style={{ color: "rgba(6,38,38,0.5)", fontWeight: 500, marginBottom: "2rem", fontSize: "0.9rem" }}>
-                  Your booked experiences will appear here
+                  {t("noBookingsHint")}
                 </p>
                 <Link
                   href="/experiences"
@@ -260,7 +267,7 @@ export default function DashboardClient() {
                     textDecoration: "none", fontFamily: font,
                   }}
                 >
-                  Explore Experiences →
+                  {t("exploreExperiences")}
                 </Link>
               </div>
             ) : (
@@ -327,7 +334,7 @@ export default function DashboardClient() {
                               color: STATUS_STYLES[booking.status]?.color || "#062626",
                               padding: "4px 12px", borderRadius: "9999px",
                             }}>
-                              {STATUS_STYLES[booking.status]?.label || booking.status}
+                              {STATUS_STYLES[booking.status] ? t(STATUS_STYLES[booking.status].label) : booking.status}
                             </span>
                           </div>
 
@@ -336,7 +343,7 @@ export default function DashboardClient() {
                             fontSize: "1rem", fontWeight: 800, color: "#062626",
                             marginBottom: "0.5rem", fontFamily: font, lineHeight: 1.3,
                           }}>
-                            {booking.experiences?.title || "Experience"}
+                            {booking.experiences?.title || t("experience")}
                           </h3>
 
                           {/* Meta */}
@@ -349,16 +356,16 @@ export default function DashboardClient() {
                             )}
                             <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "rgba(6,38,38,0.5)", fontSize: "0.75rem", fontWeight: 500 }}>
                               <Calendar size={11} />
-                              {new Date(booking.booking_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                              {new Date(booking.booking_date).toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', year: 'numeric' })}
                             </span>
                             <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "rgba(6,38,38,0.5)", fontSize: "0.75rem", fontWeight: 500 }}>
                               <User size={11} />
-                              {booking.guests} {booking.guests === 1 ? 'guest' : 'guests'}
+                              {t("guestCount", { count: booking.guests })}
                             </span>
                             {booking.experiences?.duration_minutes && (
                               <span style={{ display: "flex", alignItems: "center", gap: "4px", color: "rgba(6,38,38,0.5)", fontSize: "0.75rem", fontWeight: 500 }}>
                                 <Clock size={11} />
-                                {formatDuration(booking.experiences.duration_minutes)}
+                                {formatDuration(booking.experiences.duration_minutes, t)}
                               </span>
                             )}
                           </div>
@@ -381,7 +388,7 @@ export default function DashboardClient() {
                                 }}
                               >
                                 <Star size={13} fill="#9d691d" color="#9d691d" />
-                                Write Review
+                                {t("writeReview")}
                               </Link>
                             )}
                             <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#006f6b", fontSize: "0.8rem", fontWeight: 700 }}>
@@ -411,10 +418,10 @@ export default function DashboardClient() {
                   }}>
                     <Heart size={32} color="#c9d6d6" style={{ margin: "0 auto 1rem" }} />
                     <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#062626", marginBottom: "0.5rem", fontFamily: font }}>
-                      Nothing saved yet
+                      {t("noSaved")}
                     </h2>
                     <p style={{ color: "rgba(6,38,38,0.5)", fontSize: "0.9rem", marginBottom: "1.75rem" }}>
-                      Tap the heart on any experience to save it here for later.
+                      {t("noSavedHint")}
                     </p>
                     <Link
                       href="/experiences"
@@ -425,7 +432,7 @@ export default function DashboardClient() {
                         fontFamily: font, textDecoration: "none",
                       }}
                     >
-                      Browse Experiences
+                      {t("browse")}
                     </Link>
                   </div>
                 )
@@ -472,7 +479,7 @@ export default function DashboardClient() {
                           />
                           <div style={{ position: "absolute", top: "10px", left: "10px" }}>
                             <div style={{ backgroundColor: "rgba(6,38,38,0.85)", backdropFilter: "blur(4px)", color: "#89e3d5", fontSize: "0.68rem", fontWeight: 700, padding: "4px 10px", borderRadius: "9999px", fontFamily: font, display: "inline-block" }}>
-                              {exp.primary_category || exp.category}
+                              {catLabel(exp.primary_category || exp.category)}
                             </div>
                           </div>
                           <div style={{ position: "absolute", top: "10px", right: "10px" }}>
@@ -488,7 +495,7 @@ export default function DashboardClient() {
                             </span>
                             <span style={{ display: "flex", alignItems: "center", gap: "3px", color: "#8a9e9e", fontSize: "0.7rem", fontWeight: 500 }}>
                               <Clock size={10} />
-                              {formatDuration(exp.duration_minutes)}
+                              {formatDuration(exp.duration_minutes, t)}
                             </span>
                           </div>
 
@@ -514,7 +521,7 @@ export default function DashboardClient() {
                               </span>
                             </div>
                             <div style={{ display: "flex", alignItems: "baseline", gap: "3px" }}>
-                              <span style={{ fontSize: "0.72rem", color: "#8a9e9e", fontWeight: 500 }}>from</span>
+                              <span style={{ fontSize: "0.72rem", color: "#8a9e9e", fontWeight: 500 }}>{th("from")}</span>
                               <span style={{ fontSize: "1.25rem", fontWeight: 900, color: "#062626", fontFamily: font, lineHeight: 1 }}>
                                 ${exp.price}
                               </span>
@@ -548,7 +555,7 @@ export default function DashboardClient() {
                   </span>
                 </div>
                 <h2 style={{ color: "white", fontWeight: 900, fontSize: "1.2rem", fontFamily: font, marginBottom: "4px" }}>
-                  {user?.user_metadata?.full_name || "Plungers User"}
+                  {user?.user_metadata?.full_name || t("plungersUser")}
                 </h2>
                 <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.85rem", fontWeight: 500 }}>
                   {user?.email}
@@ -558,10 +565,10 @@ export default function DashboardClient() {
               {/* Profile Details */}
               <div style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {[
-                  { label: "Full Name", value: user?.user_metadata?.full_name || "Not set", Icon: User },
-                  { label: "Email Address", value: user?.email || "Not set", Icon: Star },
-                  { label: "Account Type", value: user?.user_metadata?.role === 'business' ? 'Business Host' : 'Traveler', Icon: Package },
-                  { label: "Member Since", value: user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : "—", Icon: Calendar },
+                  { label: t("fullName"), value: user?.user_metadata?.full_name || t("notSet"), Icon: User },
+                  { label: t("email"), value: user?.email || t("notSet"), Icon: Star },
+                  { label: t("accountType"), value: user?.user_metadata?.role === 'business' ? t("typeHost") : t("typeTraveler"), Icon: Package },
+                  { label: t("memberSince"), value: user?.created_at ? new Date(user.created_at).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' }) : "—", Icon: Calendar },
                 ].map((item) => (
                   <div key={item.label} style={{
                     display: "flex", alignItems: "center", gap: "1rem",

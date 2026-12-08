@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Search, CalendarCheck, Smile } from "lucide-react";
 import Reveal from "@/components/ui/Reveal";
 
@@ -8,24 +9,25 @@ const STEPS = [
   {
     icon: Search,
     step: "01",
-    title: "Discover Experiences",
-    description: "Explore authentic local experiences by location, category, or theme. Find exactly what excites you.",
+    title: "step1Title",
+    description: "step1Body",
   },
   {
     icon: CalendarCheck,
     step: "02",
-    title: "Book Instantly",
-    description: "Select your date, confirm your spot, and pay securely — all in a few clicks. No back-and-forth needed.",
+    title: "step2Title",
+    description: "step2Body",
   },
   {
     icon: Smile,
     step: "03",
-    title: "Live the Experiences",
-    description: "Show up and immerse yourself. Your local host takes care of the rest. Leave with memories that last.",
+    title: "step3Title",
+    description: "step3Body",
   },
 ];
 
 export default function HowItWorks() {
+  const t = useTranslations("home");
   return (
     <section
       id="how-it-works"
@@ -45,7 +47,7 @@ export default function HowItWorks() {
               marginBottom: "0.75rem",
               fontFamily: "'Montserrat', sans-serif",
             }}>
-              Simple Process
+              {t("simpleProcess")}
             </p>
             <h2 style={{
               fontSize: "clamp(1.8rem, 3vw, 2.4rem)",
@@ -55,7 +57,7 @@ export default function HowItWorks() {
               lineHeight: 1.2,
               marginBottom: "1rem",
             }}>
-              How Plungers works
+              {t("howPlungersWorks")}
             </h2>
             <p style={{
               color: "rgba(6,38,38,0.55)",
@@ -154,7 +156,7 @@ export default function HowItWorks() {
                   marginBottom: "0.875rem",
                   lineHeight: 1.3,
                 }}>
-                  {step.title}
+                  {t(step.title)}
                 </h3>
 
                 {/* Description */}
@@ -165,7 +167,7 @@ export default function HowItWorks() {
                   fontWeight: 500,
                   fontFamily: "'Montserrat', sans-serif",
                 }}>
-                  {step.description}
+                  {t(step.description)}
                 </p>
               </div>
               </Reveal>
@@ -200,7 +202,7 @@ export default function HowItWorks() {
               e.currentTarget.style.color = "#062626";
             }}
           >
-            Start Exploring →
+            {t("startExploring")}
           </Link>
         </div>
 
