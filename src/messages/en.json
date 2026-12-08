@@ -4,6 +4,7 @@
     "howItWorks": "How It Works",
     "becomeHost": "Become a Host",
     "saved": "Saved",
+    "businessDashboard": "Business Dashboard",
     "myAccount": "My Account",
     "signOut": "Sign Out",
     "signIn": "Sign In",
@@ -20,6 +21,7 @@
   },
   "business": {
     "workspace": "Workspace",
+    "travelerAccount": "My traveler account",
     "signOutBack": "Back to site",
     "navOverview": "Overview",
     "navProfile": "Business Profile",

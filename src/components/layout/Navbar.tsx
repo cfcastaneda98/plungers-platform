@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { Menu, X, User, LogOut, Heart } from "lucide-react";
+import { Menu, X, User, LogOut, Heart, Briefcase } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { getMyWorkspaces } from "@/lib/business/api";
 import LanguageSwitcher from "@/components/layout/LanguageSwitcher";
 import { useTranslations, useLocale } from "next-intl";
 
@@ -14,6 +15,9 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [buttonHovered, setButtonHovered] = useState(false);
+  // True only when the signed-in person is an active member (owner / manager / staff) of at least one business.
+  // Stored as the user id the answer belongs to, so a different / signed-out user never inherits it.
+  const [businessFor, setBusinessFor] = useState<string | null>(null);
   const t = useTranslations("nav");
   const locale = useLocale();
   const pathname = usePathname();
@@ -45,13 +49,28 @@ export default function Navbar() {
     return () => subscription.unsubscribe()
   }, [])
 
+  // Show the "Business Dashboard" link only to people who actually belong to a business.
+  // This is a convenience only: the workspace itself re-checks membership on the server.
+  const userId = user?.id ?? null;
+  const hasBusiness = userId !== null && businessFor === userId;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    getMyWorkspaces()
+      .then((list) => { if (active) setBusinessFor(list.length > 0 ? userId : null); })
+      .catch(() => { if (active) setBusinessFor(null); });
+    return () => { active = false; };
+  }, [userId]);
+
   async function handleSignOut() {
     await supabase.auth.signOut()
     setUser(null)
+    setBusinessFor(null)
   }
 
   return (
     <header
+      data-site-header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled ? "bg-white shadow-sm" : menuOpen ? "bg-white shadow-sm lg:bg-transparent lg:shadow-none" : "bg-transparent"
       }`}
@@ -115,6 +134,17 @@ export default function Navbar() {
                         <Heart size={15} />
                         {t("saved")}
                       </Link>
+                      {hasBusiness && (
+                        <Link
+                          href="/business"
+                          className={`flex items-center gap-2 text-sm font-semibold transition-colors duration-300 hover:opacity-70 ${
+                            scrolled ? "text-[#006f6b]" : "text-white"
+                          }`}
+                        >
+                          <Briefcase size={15} />
+                          {t("businessDashboard")}
+                        </Link>
+                      )}
                       <Link
                         href="/dashboard"
                         className={`flex items-center gap-2 text-sm font-medium transition-colors duration-300 hover:opacity-70 ${
@@ -229,6 +259,24 @@ export default function Navbar() {
               >
                 {t("saved")}
               </Link>
+              {hasBusiness && (
+                <Link
+                  href="/business"
+                  onClick={() => setMenuOpen(false)}
+                  style={{
+                    display: "block",
+                    padding: "1.1rem 1.5rem",
+                    color: "#006f6b",
+                    fontWeight: 700,
+                    fontSize: "1rem",
+                    borderBottom: "1px solid #f0f0f0",
+                    textDecoration: "none",
+                    fontFamily: "'Montserrat', sans-serif",
+                  }}
+                >
+                  {t("businessDashboard")}
+                </Link>
+              )}
               <Link
                 href="/dashboard"
                 onClick={() => setMenuOpen(false)}

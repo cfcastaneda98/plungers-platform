@@ -4,6 +4,7 @@
     "howItWorks": "Cómo Funciona",
     "becomeHost": "Conviértete en Anfitrión",
     "saved": "Guardados",
+    "businessDashboard": "Panel de Negocio",
     "myAccount": "Mi Cuenta",
     "signOut": "Cerrar Sesión",
     "signIn": "Iniciar Sesión",
@@ -20,6 +21,7 @@
   },
   "business": {
     "workspace": "Espacio de trabajo",
+    "travelerAccount": "Mi cuenta de viajero",
     "signOutBack": "Volver al sitio",
     "navOverview": "Resumen",
     "navProfile": "Perfil del negocio",

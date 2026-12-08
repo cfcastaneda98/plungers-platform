@@ -63,6 +63,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        <Link href="/dashboard" className="ws-back">← {t("travelerAccount")}</Link>
         <Link href="/" className="ws-back">← {t("signOutBack")}</Link>
       </aside>
       <main className="ws-main">{children}</main>
@@ -78,7 +79,7 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
         a.ws-item:hover{background:rgba(255,255,255,.1)}
         .ws-item.off{opacity:.5;cursor:default}
         .ws-item em{margin-left:auto;font-size:.65rem;font-style:normal;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:.05rem .45rem}
-        .ws-back{margin-top:auto;color:inherit;opacity:.8;font-size:.85rem;text-decoration:none;padding:0 .5rem}
+        .ws-back+.ws-back{margin-top:.6rem}.ws-back{margin-top:auto;color:inherit;opacity:.8;font-size:.85rem;text-decoration:none;padding:0 .5rem}
         .ws-main{flex:1;min-width:0;padding:2rem}
         @media (max-width:820px){.ws{flex-direction:column}.ws-side{width:auto;padding:1rem}.ws nav{flex-direction:row;overflow-x:auto}.ws-item{white-space:nowrap}.ws-back{display:none}.ws-main{padding:1.25rem 1rem}}
       `}</style>
