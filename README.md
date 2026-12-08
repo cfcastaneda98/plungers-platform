@@ -8,11 +8,23 @@ Live site: [travelplungers.com](https://travelplungers.com)
 
 ## Project Status
 
-- **Phase 1:** Architecture & Requirements — ✅ Complete
-- **Phase 2:** Website MVP & Core Platform — ✅ Complete
-- **Phase 3:** Optimization, Scaling & Enhancements — 🚧 In progress
+Plungers is built in seven phases. The schedule is flexible and moves with client feedback and approvals, so no dates are fixed.
 
-### What shipped in Phase 2
+| Phase | Focus | Status |
+| --- | --- | --- |
+| 1 | Planning & Architecture | ✅ Complete |
+| 2 | Website MVP | ✅ Complete |
+| 3 | Business Dashboard | ✅ Complete (first draft; some items await client decisions, see below) |
+| 4 | User Dashboard | ⏭ Next |
+| 5 | Admin Portal (optional) | 🔜 Planned |
+| 6 | Mobile App | 🔜 Planned |
+| 7 | Deployment & QA | 🔜 Planned |
+
+### Phase 1: Planning & Architecture
+
+Sitemap and user flow, database schema, tech setup (Supabase, hosting), and design mockups.
+
+### Phase 2: Website MVP
 
 - **Discovery:** homepage with search, a category carousel, and featured experiences; an Experiences page with search, category, city, date/time, price, and sort filters, plus a map view
 - **Experience pages:** photo/video gallery, "What's included", host details, location map, reviews, and ranked category badges
@@ -21,16 +33,41 @@ Live site: [travelplungers.com](https://travelplungers.com)
 - **Favorites & reviews:** save experiences and leave reviews
 - **Become a Host:** a three-step business application at `/apply`. Businesses choose **one to three categories in priority order** (primary plus up to two secondary), matching how experiences are categorized
 - **Localization:** English and Spanish (Mexico)
-- **Legal pages:** Privacy Policy and Terms & Conditions
-- **Brand polish:** centered hero with the Plungers logo, shared photo header banners on inner pages, and a custom SVG icon set for all 13 categories (carousel and experience pages)
+- **Legal pages:** Privacy Policy and Terms of Service
+- **Brand polish:** centered hero with the Plungers logo, shared photo header banners on inner pages, and a custom SVG icon set for all 13 categories
 
-### Phase 3 — what's next
+### Phase 3: Business Dashboard
 
-- **Host verification:** Stripe Identity verification for new hosts (status tracking in Supabase, verification flow inside `/apply`, webhook updates)
-- **Complete social sign-in:** finish provider setup for Google, Facebook, and Microsoft
-- **Re-enable "Volunteering & Impact":** currently paused at the client's request (see [Temporarily disabled categories](#temporarily-disabled-categories))
-- **Optimization & scaling:** performance, accessibility, and SEO improvements ahead of wider launch
-- **Platform enhancements:** the larger overhaul planned beyond the MVP, scoped with the client
+A workspace at `/business` for owners, managers, and staff. Each role sees only what its permissions allow.
+
+- **Overview, Profile, and Experiences:** business details, logo and cover photo; create, edit, submit for review, publish, and unpublish experiences, each with a cover photo
+- **Bookings:** view bookings and confirm, decline, or cancel, with a refund preview before anything is refunded
+- **Analytics:** performance over a chosen date range
+- **Payouts:** view-only for now (see open items)
+- **Verification Center:** host identity verification with Stripe Identity, updated automatically by webhook
+- **Settings:** account and notification preferences, time zone, team invitations and roles, and business closure requests
+- **Image uploads:** secure uploads for logos, covers, and experience photos
+- **Full Spanish support:** the public site, Terms, and Privacy Policy are translated (the Spanish legal text is a courtesy version; the English version prevails)
+- **Quick access:** signed-in business members see a "Business Dashboard" link in the site header
+
+#### Open items before launch
+
+These need client decisions or confirmation and do not block the next phase:
+
+- Payout setup (Stripe Connect), fees, and payout schedule. Real transfers stay off until approved
+- Refund and cancellation policy (provisional and configurable)
+- Legal details and counsel review of the Terms and Privacy Policy (placeholders remain)
+- Email sending domain and support contact verification. Email stays in test mode until then
+- Language of emails and receipts, host-written content, and Spanish search-engine URLs
+- Complete social sign-in provider setup (Google, Facebook, Microsoft)
+- Re-enable "Volunteering & Impact" when the client is ready (see [Temporarily disabled categories](#temporarily-disabled-categories))
+
+### What's next
+
+- **Phase 4: User Dashboard.** Booking history, saved itineraries, and notifications & payments for travelers
+- **Phase 5: Admin Portal (optional).** Approve or reject business applications, manage user accounts, and platform analytics overview
+- **Phase 6: Mobile App.** A React Native app for iOS and Android that shares the same database and API, with push notifications and GPS integration
+- **Phase 7: Deployment & QA.** Hosting setup (Vercel and Supabase), testing and optimization, and documentation handoff
 
 ---
 
@@ -45,10 +82,11 @@ Live site: [travelplungers.com](https://travelplungers.com)
 - Google Maps via `@vis.gl/react-google-maps`
 
 **Backend & Services**
-- Next.js API routes (checkout and Stripe webhook)
+- Next.js API routes (checkout, Stripe webhook, business actions, scheduled notification retries)
 - Auth: Supabase Auth (email and OAuth), with account roles stored in user metadata
-- Database & storage: Supabase (PostgreSQL, Row Level Security)
-- Payments: Stripe (Checkout and webhooks); Stripe Identity planned for host verification
+- Database & storage: Supabase (PostgreSQL with Row Level Security; a public bucket for business photos)
+- Payments: Stripe (Checkout and webhooks); Stripe Identity for host verification
+- Email: Resend for booking notifications (test mode until the sending domain is verified)
 
 **Infrastructure**
 - Hosting: Vercel
@@ -60,8 +98,8 @@ Live site: [travelplungers.com](https://travelplungers.com)
 ## User Roles
 
 - **Traveler:** browses, saves, books, and reviews experiences
-- **Business:** applies to host, manages listings, bookings, and payouts
-- **Admin:** platform oversight and moderation
+- **Business:** applies to host, then works in the business dashboard as an **owner**, **manager**, or **staff** member. Owners and managers edit the profile and experiences; staff have a narrower view
+- **Admin:** platform oversight and moderation (Phase 5)
 
 ---
 
@@ -87,6 +125,11 @@ Create a `.env.local` file (never commit it) with:
 | `STRIPE_WEBHOOK_SECRET` | Verifying Stripe webhooks |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Maps |
 | `NEXT_PUBLIC_APP_URL` | Absolute URLs for redirects |
+| `RESEND_API_KEY` | Server-only email sending |
+| `NOTIFY_MODE` | `test` (default) sends only to your own address; `production` needs the domain verified |
+| `NOTIFY_TEST_RECIPIENT` | The address that receives email while in test mode |
+| `NOTIFY_PRODUCTION_CONFIRMED` | Set to `yes` only after the sending domain is verified |
+| `CRON_SECRET` | Protects the scheduled notification endpoint |
 
 > This project uses a recent major version of Next.js. Check `node_modules/next/dist/docs/` for the current conventions before changing routing or config.
 
@@ -122,12 +165,16 @@ Sensitive credentials are never committed to the repository.
 ```
 src/
   app/            Routes: home, experiences, experiences/[id], apply, auth, dashboard,
-                  saved, booking/success, privacy, terms, and API routes
+                  saved, booking/success, privacy, terms, business/[businessId]
+                  (overview, profile, experiences, bookings, analytics, payouts,
+                  verification, settings), invite, and API routes
   components/
     layout/       Navbar, Hero, Footer, shared page header banner
+    business/     Business dashboard shell and shared pieces
     sections/     Homepage sections, category carousel
     ui/           Reusable pieces (gallery, reviews, favorites, maps, icons)
-  lib/            Supabase clients, shared constants, types
+  lib/            Supabase clients, shared constants, types, business dashboard
+                  logic, identity, notifications, shared legal-page details
   i18n/           next-intl setup
   messages/       Translations (en, es-mx)
   docs/           Architecture, roadmap, and decision notes (in progress)
