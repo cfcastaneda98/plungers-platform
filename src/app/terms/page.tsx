@@ -1,22 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getLocale } from "next-intl/server";
+import TermsEs from "./TermsEs";
 import PageHeaderBanner from "@/components/layout/PageHeaderBanner";
+import { EFFECTIVE_DATE, LAST_UPDATED, LEGAL_COMPANY_NAME, BUSINESS_ADDRESS, COMPANY_COUNTRY, GENERAL_CONTACT_EMAIL, GOVERNING_JURISDICTION, DISPUTE_FORUM, LIABILITY_MONTHS } from "@/lib/legal";
 
-export const metadata: Metadata = {
-  title: "Terms of Service | Plungers",
-  description:
-    "The terms governing your access to and use of the Plungers platform.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  if ((await getLocale()) === "es-mx") {
+    return { title: "Términos de servicio | Plungers", description: "Los términos que regulan su acceso y uso de la plataforma Plungers." };
+  }
+  return { title: "Terms of Service | Plungers", description: "The terms governing your access to and use of the Plungers platform." };
+}
 
-const EFFECTIVE_DATE = "[08 10, 2026]";
-const LAST_UPDATED = "[08 10, 2026]";
-const LEGAL_COMPANY_NAME = "[LEGAL COMPANY NAME]";
-const BUSINESS_ADDRESS = "[BUSINESS ADDRESS]";
-const COMPANY_COUNTRY = "[COUNTRY]";
-const GENERAL_CONTACT_EMAIL = "[GENERAL CONTACT EMAIL]";
-const GOVERNING_JURISDICTION = "[STATE/COUNTRY]";
-const DISPUTE_FORUM = "[CITY, STATE/COUNTRY]";
-const LIABILITY_MONTHS = "[12]";
 
 const SECTIONS = [
   { id: "about-plungers", label: "1. About Plungers" },
@@ -96,7 +91,8 @@ function CounselNote({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  if ((await getLocale()) === "es-mx") return <TermsEs />;
   return (
     <main
       style={{ fontFamily: "'Montserrat', sans-serif" }}

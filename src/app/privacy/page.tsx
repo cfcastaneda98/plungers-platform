@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getLocale } from "next-intl/server";
+import PrivacyEs from "./PrivacyEs";
 import PageHeaderBanner from "@/components/layout/PageHeaderBanner";
+import { EFFECTIVE_DATE, LAST_UPDATED, LEGAL_COMPANY_NAME, BUSINESS_ADDRESS, COMPANY_COUNTRY, PRIVACY_EMAIL } from "@/lib/legal";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy | Plungers",
-  description:
-    "Learn how Plungers collects, uses, shares, and protects your personal information.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  if ((await getLocale()) === "es-mx") {
+    return { title: "Política de privacidad | Plungers", description: "Conozca cómo Plungers recopila, usa, comparte y protege su información personal." };
+  }
+  return { title: "Privacy Policy | Plungers", description: "Learn how Plungers collects, uses, shares, and protects your personal information." };
+}
 
-const EFFECTIVE_DATE = "[08 10, 2026]";
-const LAST_UPDATED = "[08 10, 2026]";
-const LEGAL_COMPANY_NAME = "[LEGAL COMPANY NAME]";
-const BUSINESS_ADDRESS = "[BUSINESS ADDRESS]";
-const COMPANY_COUNTRY = "[COUNTRY]";
-const PRIVACY_EMAIL = "[PRIVACY EMAIL ADDRESS]";
 
 const SECTIONS = [
   { id: "who-we-are", label: "1. Who We Are" },
@@ -72,7 +70,8 @@ function UL({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  if ((await getLocale()) === "es-mx") return <PrivacyEs />;
   return (
     <main
       style={{ fontFamily: "'Montserrat', sans-serif" }}
